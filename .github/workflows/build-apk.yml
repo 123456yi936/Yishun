@@ -108,7 +108,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Report lint failure
-        if: steps.lint.outcome == 'failure'
+        if: failure()
         run: |
           if [ -f app-lint.log ]; then
             grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-lint.log | head -12 | while IFS= read -r line; do
@@ -127,7 +127,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Report assemble failure
-        if: steps.assemble.outcome == 'failure'
+        if: failure()
         run: |
           if [ -f app-assemble.log ]; then
             grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-assemble.log | head -12 | while IFS= read -r line; do
