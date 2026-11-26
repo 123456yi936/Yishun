@@ -68,7 +68,7 @@ jobs:
           exit $status
 
       - name: Report domain failure
-        if: failure()
+        if: steps.domain.outcome == 'failure'
         run: |
           if [ -f domain-test.log ]; then
             grep -nE "^e: |FAILED|Execution failed|Caused by|error:" domain-test.log | tail -20 | while IFS= read -r line; do
@@ -77,7 +77,22 @@ jobs:
           fi
 
       - name: Data tests
-        run: gradle :data:testDebugUnitTest --no-daemon
+        id: data
+        run: |
+          set +e
+          gradle :data:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee data-test.log
+          status=${PIPESTATUS[0]}
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit $status
+
+      - name: Report data failure
+        if: steps.data.outcome == 'failure'
+        run: |
+          if [ -f data-test.log ]; then
+            grep -nE "^e: |FAILED|Execution failed|Caused by|error:" data-test.log | tail -20 | while IFS= read -r line; do
+              echo "::error title=data-failure::${line}"
+            done
+          fi
 
       - name: App lint
         run: gradle :app:lintDebug --no-daemon
