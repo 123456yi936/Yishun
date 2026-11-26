@@ -7,8 +7,8 @@ import com.facealarm.domain.model.LastResult
 import com.facealarm.domain.model.RecordId
 import com.facealarm.domain.model.SessionId
 import com.facealarm.domain.model.SessionState
-import com.facealarm.domain.model.VerificationOutcome
 import com.facealarm.domain.model.VerificationRecord
+import com.facealarm.domain.repository.VerificationOutcome
 import com.facealarm.domain.model.getOrNull
 import com.facealarm.domain.policy.NextTriggerCalculator
 import com.facealarm.domain.policy.RingingSessionMachine

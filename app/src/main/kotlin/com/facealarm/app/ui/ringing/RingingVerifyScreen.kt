@@ -42,7 +42,7 @@ import com.facealarm.domain.model.Conclusion
 
 import com.facealarm.domain.policy.SimilarityScorer
 import com.facealarm.domain.policy.VerificationPolicy
-import com.facealarm.domain.model.VerificationOutcome
+import com.facealarm.domain.repository.VerificationOutcome
 import com.facealarm.platform.camera.CameraController
 import com.facealarm.platform.ml.ModelSelfCheck
 import com.facealarm.platform.ringing.RingingForegroundService
