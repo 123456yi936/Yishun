@@ -24,7 +24,11 @@ sealed interface DomainResult<out T> {
 }
 
 fun <T> DomainResult<T>.getOrNull(): T? = when (this) {
-    is DomainResult.Ok<*> -> @Suppress("UNCHECKED_CAST") (value as T)
+    is DomainResult.Ok<*> -> {
+        @Suppress("UNCHECKED_CAST")
+        val typed = value as T
+        typed
+    }
     is DomainResult.Err -> null
 }
 

@@ -59,7 +59,22 @@ jobs:
           echo "version_code=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Domain tests
-        run: gradle :domain:test --no-daemon
+        id: domain
+        run: |
+          set +e
+          gradle :domain:test --no-daemon --stacktrace 2>&1 | tee domain-test.log
+          status=${PIPESTATUS[0]}
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit $status
+
+      - name: Report domain failure
+        if: failure()
+        run: |
+          if [ -f domain-test.log ]; then
+            grep -nE "^e: |FAILED|Execution failed|Caused by|error:" domain-test.log | tail -20 | while IFS= read -r line; do
+              echo "::error title=domain-failure::${line}"
+            done
+          fi
 
       - name: Data tests
         run: gradle :data:testDebugUnitTest --no-daemon
