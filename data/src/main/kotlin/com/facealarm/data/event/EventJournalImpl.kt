@@ -12,11 +12,12 @@ class EventJournalImpl(
 ) : EventJournal {
 
     override suspend fun append(event: AlarmEvent) {
-        if (event.detail != null && Redactor.isSensitive(event.detail)) {
+        val detail = event.detail
+        if (detail != null && Redactor.isSensitive(detail)) {
             write(AlarmEventType.LOG_REDACTION_HIT, clock(), null, null, null, "redacted")
             return
         }
-        write(event.type, event.atEpochMs, event.alarmId, event.sessionId, event.numericValue, event.detail)
+        write(event.type, event.atEpochMs, event.alarmId, event.sessionId, event.numericValue, detail)
     }
 
     private fun write(

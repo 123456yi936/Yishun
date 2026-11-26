@@ -30,15 +30,18 @@ class VerificationRecordRepositoryImpl(
         ) {
             return DomainResult.Err(DomainError.ForceCloseNotAllowed)
         }
+        val similarity = record.similarityPercent
+        val reason = record.failureReason
+        val stoppedAt = record.stoppedAtEpochMs
         val values = ContentValues().apply {
             put("alarm_id", record.alarmId.value)
             put("session_id", record.sessionId.value)
             put("occurred_at", record.occurredAtEpochMs)
             put("conclusion", record.conclusion.name)
-            if (record.similarityPercent == null) putNull("similarity_percent") else put("similarity_percent", record.similarityPercent)
-            if (record.failureReason == null) putNull("failure_reason") else put("failure_reason", record.failureReason.name)
+            if (similarity == null) putNull("similarity_percent") else put("similarity_percent", similarity)
+            if (reason == null) putNull("failure_reason") else put("failure_reason", reason.name)
             put("ring_elapsed_ms", record.ringElapsedMs)
-            if (record.stoppedAtEpochMs == null) putNull("stopped_at") else put("stopped_at", record.stoppedAtEpochMs)
+            if (stoppedAt == null) putNull("stopped_at") else put("stopped_at", stoppedAt)
         }
         val id = db().insertOrThrow(TABLE, null, values)
         changes.tryEmit(Unit)
