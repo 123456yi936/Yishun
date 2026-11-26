@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">人脸闹钟</string>
+    <string name="app_subtitle">Face Alarm</string>
+
+    <string name="onboarding_title">欢迎使用人脸闹钟</string>
+    <string name="onboarding_skip_notice">跳过引导将无法保证闹钟正常响铃与人脸验证，确定继续？</string>
+
+    <string name="alarm_list_title">我的闹钟</string>
+    <string name="alarm_list_empty">还没有闹钟</string>
+    <string name="alarm_list_empty_hint">创建第一个闹钟，用本人人脸才能停止铃声</string>
+    <string name="action_create_alarm">新建闹钟</string>
+    <string name="action_replace_template">更换本人模板</string>
+    <string name="action_capture_template">录入本人人脸</string>
+
+    <string name="ringing_title">该起床了</string>
+    <string name="ringing_hint_locked">请正对镜头完成人脸验证以停止铃声</string>
+    <string name="ringing_hint_unlocked">本次响铃已满 5 分钟，可选择放弃本次唤醒</string>
+    <string name="action_abandon_wakeup">放弃本次唤醒</string>
+    <string name="action_verify">开始验证</string>
+    <string name="action_retry_verify">重新验证</string>
+
+    <string name="force_close_confirm_title">放弃本次唤醒？</string>
+    <string name="force_close_confirm_message">本次唤醒将记为失败并保存记录，且无法撤销。确定放弃？</string>
+
+    <string name="privacy_summary">
+        人脸模板仅加密保存在本机私有目录，验证画面在内存中即采即弃。
+        本应用未申请网络权限，因此不存在上传人脸的通道。
+        验证记录保留 90 天，可逐条删除；强制关闭记录不可篡改。
+    </string>
+</resources>

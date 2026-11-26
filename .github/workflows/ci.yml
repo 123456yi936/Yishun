@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Domain tests
+        run: gradle :domain:test --no-daemon
+
+      - name: Data tests
+        run: gradle :data:testDebugUnitTest --no-daemon
+
+      - name: Platform tests
+        run: gradle :platform:testDebugUnitTest --no-daemon
+
+      - name: Lint
+        run: gradle :app:lintDebug --no-daemon
+
+      - name: Assemble debug
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Forbidden network permission check
+        run: |
+          if grep -rnE "<uses-permission[^>]*(permission\.INTERNET|ACCESS_NETWORK_STATE)" app/src platform/src data/src; then
+            echo "检测到网络权限声明，违反人脸数据不出本机约束"
+            exit 1
+          fi
+
+      - name: Destructive migration check
+        run: |
+          if grep -rn "fallbackToDestructiveMigration" data/src app/src; then
+            echo "禁止使用破坏性迁移"
+            exit 1
+          fi

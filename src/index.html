@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>人脸闹钟 · 用本人人脸停止铃声</title>
+  <meta name="description" content="人脸闹钟：闹铃响起时需本人人脸验证，相似度达到 80% 才会停铃。人脸数据仅保存在本机。" />
+  <meta name="theme-color" content="#F7F3EC" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="人脸闹钟首页">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">
+          <strong>人脸闹钟</strong>
+          <small>Face Alarm</small>
+        </span>
+      </a>
+      <button class="nav-toggle" id="menuToggle" aria-controls="siteNav" aria-expanded="false" aria-label="展开导航">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="主导航">
+        <a href="#download">下载</a>
+        <a href="#install">安装</a>
+        <a href="#privacy">隐私</a>
+        <a href="#changelog">更新</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <p class="eyebrow">Android 10+ · 端侧人脸验证</p>
+      <h1 class="hero-title">用本人人脸<br />停止铃声</h1>
+      <p class="hero-sub">
+        每次创建闹钟时录入一张本人人脸；闹铃响起时再次验证，
+        相似度达到 <strong>80%</strong> 才会停铃。响铃满 <strong>5 分钟</strong> 后，
+        才可选择放弃本次唤醒。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" id="downloadBtn" href="#download">下载 APK</a>
+        <a class="btn btn-ghost" href="#install">查看安装步骤</a>
+      </div>
+      <p class="hero-meta" id="versionLine">正在读取版本信息…</p>
+    </section>
+
+    <section class="rules wrap" aria-label="核心规则">
+      <article class="rule">
+        <h2>80% 停铃门槛</h2>
+        <p>现场人脸与本人模板的相似度必须 ≥80%，否则铃声持续。阈值编译期固定，无法在应用内调低。</p>
+      </article>
+      <article class="rule">
+        <h2>5 分钟才可放弃</h2>
+        <p>响铃累计未满 5 分钟时，界面与通知中都不存在任何终止、静音或关闭入口。</p>
+      </article>
+      <article class="rule">
+        <h2>人脸不出本机</h2>
+        <p>模板以 AES-GCM 加密保存在应用私有目录；应用未申请网络权限，验证画面即采即弃。</p>
+      </article>
+    </section>
+
+    <section class="download wrap" id="download">
+      <div class="section-head">
+        <h2>下载安装包</h2>
+        <p>固定下载地址始终指向最新正式版本，可通过 SHA-256 校验完整性。</p>
+      </div>
+      <div class="download-card">
+        <div class="download-main">
+          <span class="download-version" id="downloadVersion">版本 1.0.0</span>
+          <a class="btn btn-primary btn-wide" id="downloadLink" href="https://github.com/owner/repo/releases/latest/download/face-alarm.apk" rel="noopener">
+            下载 face-alarm.apk
+          </a>
+          <p class="download-note" id="downloadMeta">Android 10 及以上 · 约 12 MB</p>
+        </div>
+        <div class="sha-block">
+          <label for="shaOutput">SHA-256</label>
+          <div class="sha-row">
+            <output id="shaOutput" class="sha-value">构建完成后由 CI 写入</output>
+            <button class="btn btn-ghost btn-small" id="copySha" type="button">复制</button>
+          </div>
+          <p class="sha-hint">Windows PowerShell：<code>Get-FileHash .\face-alarm.apk -Algorithm SHA256</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="install wrap" id="install">
+      <div class="section-head">
+        <h2>三步安装</h2>
+        <p>首次安装需要允许「未知来源」，首次启动需完成相机授权与人脸录入。</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div>
+            <h3>允许安装未知来源应用</h3>
+            <p>设置 → 应用 → 特殊权限 → 安装未知应用 → 选择你的浏览器或文件管理器 → 允许。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div>
+            <h3>安装并授予权限</h3>
+            <p>打开 APK 完成安装，首次启动按引导授予相机、通知、精确闹钟与全屏通知权限。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div>
+            <h3>录入本人人脸</h3>
+            <p>在主界面点击「录入本人人脸」，正对镜头完成采集，然后创建第一个闹钟。</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="privacy wrap" id="privacy">
+      <div class="section-head">
+        <h2>隐私说明</h2>
+      </div>
+      <ul class="privacy-list">
+        <li>人脸模板仅加密保存在本机私有目录，采集图像即采即弃。</li>
+        <li>应用未申请 <code>INTERNET</code> 权限，因此不存在上传人脸的通道。</li>
+        <li>验证记录保留 90 天，可逐条删除；强制关闭记录不可篡改。</li>
+        <li>全应用只维护一份本人模板，更换后立即作用于全部闹钟。</li>
+      </ul>
+    </section>
+
+    <section class="changelog wrap" id="changelog">
+      <div class="section-head">
+        <h2>更新说明</h2>
+        <p id="publishedAt">发布时间以构建记录为准</p>
+      </div>
+      <article class="changelog-item">
+        <h3>1.0.0</h3>
+        <ul>
+          <li>首次发布：人脸停铃、5 分钟放弃门槛、单模板全闹钟共享。</li>
+          <li>精确闹钟、前台服务、全屏通知与开机重排。</li>
+          <li>验证记录 90 天留存与逐条删除。</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <p>人脸闹钟 · 端侧人脸验证 · 不收集、不上传任何人脸数据</p>
+    <p class="footer-small">已知限制：不抵御 3D 面具与深度伪造；未打包深度模型时使用演示模式特征，准确度有限。</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "apkUrl": "https://github.com/owner/repo/releases/latest/download/face-alarm.apk",
+  "sha256": "",
+  "publishedAt": "2026-11-26T00:00:00.000Z",
+  "minSdk": 29,
+  "sizeBytes": 0
+}
