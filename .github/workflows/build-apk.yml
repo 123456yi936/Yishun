@@ -101,10 +101,42 @@ jobs:
           fi
 
       - name: App lint
-        run: gradle :app:lintDebug --no-daemon
+        id: lint
+        run: |
+          set +e
+          gradle :app:lintDebug --no-daemon --stacktrace 2>&1 | tee app-lint.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Report lint failure
+        if: steps.lint.outcome == 'failure'
+        run: |
+          if [ -f app-lint.log ]; then
+            grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-lint.log | head -12 | while IFS= read -r line; do
+              echo "::error title=lint-failure::${line}"
+            done
+            tail -n 6 app-lint.log | while IFS= read -r line; do
+              echo "::error title=lint-tail::${line}"
+            done
+          fi
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug -PversionName=${{ steps.ver.outputs.version }} -PversionCode=${{ steps.ver.outputs.version_code }} --no-daemon
+        id: assemble
+        run: |
+          set +e
+          gradle :app:assembleDebug -PversionName=${{ steps.ver.outputs.version }} -PversionCode=${{ steps.ver.outputs.version_code }} --no-daemon --stacktrace 2>&1 | tee app-assemble.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Report assemble failure
+        if: steps.assemble.outcome == 'failure'
+        run: |
+          if [ -f app-assemble.log ]; then
+            grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-assemble.log | head -12 | while IFS= read -r line; do
+              echo "::error title=assemble-failure::${line}"
+            done
+            tail -n 6 app-assemble.log | while IFS= read -r line; do
+              echo "::error title=assemble-tail::${line}"
+            done
+          fi
 
       - name: Configure signing
         id: signing
