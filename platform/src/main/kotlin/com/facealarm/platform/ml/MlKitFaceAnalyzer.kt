@@ -38,7 +38,7 @@ class MlKitFaceAnalyzer {
         val left = getLandmark(FaceLandmark.LEFT_EYE)?.position
         val right = getLandmark(FaceLandmark.RIGHT_EYE)?.position
         return DetectedFace(
-            box = boundingBox,
+            box = RectF(boundingBox),
             leftEye = left,
             rightEye = right,
             nose = getLandmark(FaceLandmark.NOSE_BASE)?.position,
