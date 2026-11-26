@@ -86,12 +86,18 @@ jobs:
           exit $status
 
       - name: Report data failure
-        if: steps.data.outcome == 'failure'
+        if: failure()
         run: |
           if [ -f data-test.log ]; then
-            grep -nE "^e: |FAILED|Execution failed|Caused by|error:" data-test.log | tail -20 | while IFS= read -r line; do
+            echo "::error title=data-log-lines::$(wc -l < data-test.log)"
+            grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by" data-test.log | head -10 | while IFS= read -r line; do
               echo "::error title=data-failure::${line}"
             done
+            tail -n 8 data-test.log | while IFS= read -r line; do
+              echo "::error title=data-tail::${line}"
+            done
+          else
+            echo "::error title=data-log::missing"
           fi
 
       - name: App lint
