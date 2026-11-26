@@ -58,8 +58,14 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "version_code=$(date +%s)" >> "$GITHUB_OUTPUT"
 
-      - name: Run unit tests and lint
-        run: gradle :domain:test :data:testDebugUnitTest :app:lintDebug --no-daemon
+      - name: Domain tests
+        run: gradle :domain:test --no-daemon
+
+      - name: Data tests
+        run: gradle :data:testDebugUnitTest --no-daemon
+
+      - name: App lint
+        run: gradle :app:lintDebug --no-daemon
 
       - name: Assemble debug APK
         run: gradle :app:assembleDebug -PversionName=${{ steps.ver.outputs.version }} -PversionCode=${{ steps.ver.outputs.version_code }} --no-daemon
