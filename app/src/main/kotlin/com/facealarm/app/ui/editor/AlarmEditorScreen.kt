@@ -74,12 +74,13 @@ fun AlarmEditorScreen(
                 hour = alarm.hour
                 minute = alarm.minute
                 label = alarm.label
-                repeatChoice = when (alarm.repeat) {
+                val repeat = alarm.repeat
+                repeatChoice = when (repeat) {
                     RepeatRule.Once -> 0
                     RepeatRule.Daily -> 1
                     is RepeatRule.Weekly -> 2
                 }
-                if (alarm.repeat is RepeatRule.Weekly) days = alarm.repeat.days
+                if (repeat is RepeatRule.Weekly) days = repeat.days
             }
         }
         loaded = true
