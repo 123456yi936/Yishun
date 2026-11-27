@@ -22,14 +22,16 @@ app/src/main/assets/models/mobilefacenet_int8.tflite
 
 ## 获取与合规
 
-本仓库不附带模型二进制。请使用具备明确许可证（允许商用分发）的 MobileFaceNet 量化版本，
-并将以下信息补全：
+CI 在构建前自动从公开仓库下载模型（本仓库不提交二进制）：
 
-- 来源 URL：
-- 许可证：
-- SHA-256：
-- 量化方式（训练后量化 / 全整数量化）：
-- 标定集与 `COS_STAR` 标定结论：
+- 来源 URL：`https://raw.githubusercontent.com/MCarlomagno/FaceRecognitionAuth/master/assets/mobilefacenet.tflite`
+- 文件规格：约 5.2 MB，float32，输入 `1×112×112×3`，输出 192 维
+- 许可证：以上游仓库 LICENSE 为准，商用分发前请自行确认
+- SHA-256：由 `build-apk.yml` 的 `Fetch face model` 步骤输出到构建日志与 `steps.model.outputs.sha256`
+- 预处理：`(pixel / 127.5) - 1.0`，RGB 通道
+
+如需替换模型，放入同规格（112×112 输入、≥64 维输出）的 tflite 即可；
+`TfliteEmbedder` 会动态读取输入尺寸与输出维度，不依赖固定 192。
 
 ## 缺失时的行为
 

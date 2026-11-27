@@ -106,7 +106,12 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw IllegalStateException("未配置迁移：$oldVersion -> $newVersion")
+        if (oldVersion < 2) {
+            // v2 起改用深度模型特征：旧几何模板不可复用，清零版本号并强制重新录入
+            db.delete("face_template", null, null)
+            val values = android.content.ContentValues().apply { put("template_version", 0) }
+            db.update("alarm", values, null, null)
+        }
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -119,7 +124,7 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DB_NAME = "face_alarm.db"
-        const val VERSION = 1
+        const val VERSION = 2
         const val TABLE_ALARM = "alarm"
         const val TABLE_TEMPLATE = "face_template"
         const val TABLE_SESSION = "ringing_session"
