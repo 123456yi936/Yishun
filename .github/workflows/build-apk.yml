@@ -175,7 +175,8 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             printf '%s' "$KEYSTORE_B64" | tr -d '\r\n\t ' | base64 -di > ci-keystore.p12 2>/dev/null || true
             if [ ! -s ci-keystore.p12 ]; then
-              echo "::error title=signing::keystore 解码失败（base64 长度 ${#KEYSTORE_B64}），请重新复制单行 base64 到 ANDROID_KEYSTORE_BASE64"
+              PREFIX=$(printf '%s' "$KEYSTORE_B64" | cut -c1-6)
+              echo "::error title=signing::keystore 解码失败：当前长度 ${#KEYSTORE_B64}（期望约 3552）、前缀 ${PREFIX}（期望以 MII 开头）"
               exit 1
             fi
             if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
