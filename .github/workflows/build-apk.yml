@@ -88,12 +88,18 @@ jobs:
           exit $status
 
       - name: Report domain failure
-        if: steps.domain.outcome == 'failure'
+        if: failure() && steps.domain.outcome == 'failure'
         run: |
           if [ -f domain-test.log ]; then
-            grep -nE "^e: |FAILED|Execution failed|Caused by|error:" domain-test.log | tail -20 | while IFS= read -r line; do
+            echo "::error title=domain-lines::$(wc -l < domain-test.log)"
+            grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|tests? completed" domain-test.log | head -12 | while IFS= read -r line; do
               echo "::error title=domain-failure::${line}"
             done
+            tail -n 15 domain-test.log | while IFS= read -r line; do
+              echo "::error title=domain-tail::${line}"
+            done
+          else
+            echo "::error title=domain-log::missing"
           fi
 
       - name: Data tests
@@ -106,7 +112,7 @@ jobs:
           exit $status
 
       - name: Report data failure
-        if: failure()
+        if: failure() && steps.data.outcome == 'failure'
         run: |
           if [ -f data-test.log ]; then
             echo "::error title=data-log-lines::$(wc -l < data-test.log)"
@@ -128,7 +134,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Report lint failure
-        if: failure()
+        if: failure() && steps.lint.outcome == 'failure'
         run: |
           if [ -f app-lint.log ]; then
             grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-lint.log | head -12 | while IFS= read -r line; do
@@ -147,7 +153,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: Report assemble failure
-        if: failure()
+        if: failure() && steps.assemble.outcome == 'failure'
         run: |
           if [ -f app-assemble.log ]; then
             grep -nE "e: |Unresolved|Could not|FAILED|error:|Caused by|Error:" app-assemble.log | head -12 | while IFS= read -r line; do
