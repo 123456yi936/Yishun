@@ -17,7 +17,10 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -26,23 +29,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Resolve latest build artifact
+      - name: Resolve build artifact
         id: meta
         uses: actions/github-script@v7
         with:
           script: |
-            const runs = await github.rest.actions.listWorkflowRuns({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'build-apk.yml',
-              status: 'success',
-              per_page: 1
-            });
-            if (!runs.data.workflow_runs.length) {
-              core.setFailed('NO_BUILD_RUN');
-              return;
+            let run = context.payload.workflow_run;
+            if (!run || !run.head_branch || !run.head_branch.startsWith('v')) {
+              const runs = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'build-apk.yml',
+                status: 'success',
+                per_page: 20
+              });
+              const tagRuns = runs.data.workflow_runs.filter(r => r.head_branch && r.head_branch.startsWith('v'));
+              if (!tagRuns.length) {
+                core.setFailed('NO_TAG_RUN');
+                return;
+              }
+              run = tagRuns[0];
             }
-            const run = runs.data.workflow_runs[0];
             const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner,
               repo: context.repo.repo,
