@@ -37,6 +37,7 @@ data class ProcessedFrame(
 interface FaceEmbedder {
     val displayName: String
     val isDeepModel: Boolean
+    val embeddingDim: Int
     fun embed(bitmap: android.graphics.Bitmap, face: DetectedFace): FloatArray?
     fun close()
 }

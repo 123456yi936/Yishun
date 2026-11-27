@@ -34,8 +34,8 @@ object SimilarityScorer {
 
     fun cosine(a: FloatArray, b: FloatArray): Double {
         if (a.size != b.size) throw ModelContractViolation("特征维度不一致：${a.size} vs ${b.size}")
-        if (a.size != CalibrationTable.EXPECTED_DIM) {
-            throw ModelContractViolation("特征维度必须为 192，实际 ${a.size}")
+        if (a.size < 64) {
+            throw ModelContractViolation("特征维度过小：${a.size}")
         }
         var dot = 0.0
         var na = 0.0

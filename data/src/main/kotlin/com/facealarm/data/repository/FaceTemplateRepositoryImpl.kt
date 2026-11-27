@@ -41,7 +41,7 @@ class FaceTemplateRepositoryImpl(
         val plain = cipher.decrypt(file.readBytes(), iv) ?: return TemplateState.Unreadable("template decrypt failed")
         val embedding = runCatching { EmbeddingCodec.decode(plain) }
             .getOrElse { return TemplateState.Unreadable("template decode failed") }
-        if (embedding.size != CalibrationTable.EXPECTED_DIM) {
+        if (embedding.size < 64) {
             return TemplateState.Unreadable("template dimension ${embedding.size}")
         }
         return TemplateState.Available(template, embedding)
@@ -49,7 +49,7 @@ class FaceTemplateRepositoryImpl(
 
     override suspend fun save(embedding: FloatArray, qualityPassed: Boolean): DomainResult<FaceTemplate> {
         if (!qualityPassed) return DomainResult.Err(DomainError.TemplateQualityFailed)
-        if (embedding.size != CalibrationTable.EXPECTED_DIM) {
+        if (embedding.size < 64) {
             return DomainResult.Err(DomainError.TemplateQualityFailed)
         }
 

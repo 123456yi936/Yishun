@@ -40,6 +40,26 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
+      - name: Fetch face model
+        id: model
+        run: |
+          MODEL=app/src/main/assets/models/mobilefacenet_int8.tflite
+          if [ ! -s "$MODEL" ]; then
+            mkdir -p "$(dirname "$MODEL")"
+            curl -fsSL --retry 3 --retry-delay 2 \
+              "https://raw.githubusercontent.com/MCarlomagno/FaceRecognitionAuth/master/assets/mobilefacenet.tflite" \
+              -o "$MODEL"
+          fi
+          SIZE=$(stat -c%s "$MODEL")
+          SHA=$(sha256sum "$MODEL" | cut -d' ' -f1)
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "model size=$SIZE sha256=$SHA"
+          if [ "$SIZE" -lt 1000000 ]; then
+            echo "::error title=model::人脸模型下载失败或文件异常 ($SIZE bytes)"
+            exit 1
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -147,8 +167,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > ci-keystore.jks
-            printf 'storeFile=ci-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            echo "$KEYSTORE_B64" | base64 -d > ci-keystore.p12
+            printf 'storeFile=ci-keystore.p12\nstoreType=PKCS12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
             echo "status=signed" >> "$GITHUB_OUTPUT"
           else

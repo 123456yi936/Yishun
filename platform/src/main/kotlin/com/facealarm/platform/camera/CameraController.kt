@@ -42,6 +42,7 @@ class CameraController(
 
     val embedderName: String get() = embedder.displayName
     val isDeepModel: Boolean get() = embedder.isDeepModel
+    val embeddingDim: Int get() = embedder.embeddingDim
 
     fun start(owner: LifecycleOwner, previewView: PreviewView) {
         val future = ProcessCameraProvider.getInstance(context)

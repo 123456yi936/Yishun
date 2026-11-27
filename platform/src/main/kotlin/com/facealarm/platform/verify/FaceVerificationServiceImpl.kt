@@ -41,6 +41,9 @@ class FaceVerificationServiceImpl(
         if (template.template.version != sessionTemplateVersion) {
             return failed(FailureReason.TemplateChanged)
         }
+        if (template.embedding.size != camera.embeddingDim) {
+            return failed(FailureReason.TemplateChanged)
+        }
 
         val challenge = LivenessChallenge.TurnHead
         lastChallenge = challenge

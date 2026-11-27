@@ -27,7 +27,8 @@ android {
             if (propsFile.exists()) {
                 val props = Properties()
                 propsFile.inputStream().use { props.load(it) }
-                storeFile = rootProject.file(props.getProperty("storeFile", "ci-keystore.jks"))
+                storeFile = rootProject.file(props.getProperty("storeFile", "ci-keystore.p12"))
+                storeType = props.getProperty("storeType", "PKCS12")
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")

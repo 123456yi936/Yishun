@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
-import com.facealarm.domain.policy.CalibrationTable
+import android.graphics.RectF
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
@@ -14,49 +14,62 @@ import java.nio.channels.FileChannel
 
 class TfliteEmbedder private constructor(
     private val interpreter: Interpreter,
+    val inputSize: Int,
+    override val embeddingDim: Int,
 ) : FaceEmbedder {
 
-    override val displayName: String = "MobileFaceNet（深度特征）"
+    override val displayName: String = "MobileFaceNet（${inputSize}×$inputSize / ${embeddingDim} 维）"
     override val isDeepModel: Boolean = true
 
     override fun embed(bitmap: Bitmap, face: DetectedFace): FloatArray? {
-        val cropped = cropAligned(bitmap, face.box) ?: return null
-        val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
-        cropped.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
+        val cropped = cropAligned(bitmap, face.box, inputSize) ?: return null
+        val pixels = IntArray(inputSize * inputSize)
+        cropped.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
         if (!cropped.isRecycled) cropped.recycle()
 
-        val inputTensor = interpreter.getInputTensor(0)
-        val input = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * bytesPerChannel(inputTensor.dataType()))
-            .order(ByteOrder.nativeOrder())
+        return runCatching {
+            val inputTensor = interpreter.getInputTensor(0)
+            val channels = inputTensor.shape().takeIf { it.size >= 4 }?.get(3) ?: 3
+            val input = ByteBuffer
+                .allocateDirect(inputSize * inputSize * channels * bytesPerChannel(inputTensor.dataType()))
+                .order(ByteOrder.nativeOrder())
+            val quant = inputTensor.quantizationParams()
 
-        val quant = inputTensor.quantizationParams()
-        for (pixel in pixels) {
-            val r = Color.red(pixel)
-            val g = Color.green(pixel)
-            val b = Color.blue(pixel)
-            for (channel in intArrayOf(r, g, b)) {
-                val normalized = (channel / 127.5f) - 1.0f
-                if (inputTensor.dataType() == DataType.INT8) {
-                    val q = (normalized / quant.scale + quant.zeroPoint).toInt().coerceIn(-128, 127).toByte()
-                    input.put(q)
+            for (pixel in pixels) {
+                val values = if (channels == 1) {
+                    intArrayOf((Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3)
                 } else {
-                    input.putFloat(normalized)
+                    intArrayOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                }
+                for (channel in values) {
+                    val normalized = (channel / 127.5f) - 1.0f
+                    when (inputTensor.dataType()) {
+                        DataType.INT8 -> input.put(
+                            (normalized / quant.scale + quant.zeroPoint).toInt().coerceIn(-128, 127).toByte(),
+                        )
+                        DataType.UINT8 -> input.put(
+                            (normalized / quant.scale + quant.zeroPoint).toInt().coerceIn(0, 255).toByte(),
+                        )
+                        else -> input.putFloat(normalized)
+                    }
                 }
             }
-        }
-        input.rewind()
+            input.rewind()
 
-        val outputTensor = interpreter.getOutputTensor(0)
-        val output = Array(1) { FloatArray(CalibrationTable.EXPECTED_DIM) }
-        interpreter.run(input, output)
+            val outputTensor = interpreter.getOutputTensor(0)
+            val output = Array(1) { FloatArray(embeddingDim) }
+            interpreter.run(input, output)
 
-        var embedding = output[0]
-        if (outputTensor.dataType() == DataType.INT8) {
-            val oq = outputTensor.quantizationParams()
-            embedding = FloatArray(embedding.size) { i -> (embedding[i] - oq.zeroPoint) * oq.scale }
-        }
-        if (embedding.size != CalibrationTable.EXPECTED_DIM) return null
-        return l2Normalize(embedding)
+            var embedding = output[0]
+            if (outputTensor.dataType() == DataType.INT8) {
+                val oq = outputTensor.quantizationParams()
+                embedding = FloatArray(embedding.size) { i -> (embedding[i] - oq.zeroPoint) * oq.scale }
+            } else if (outputTensor.dataType() == DataType.UINT8) {
+                val oq = outputTensor.quantizationParams()
+                embedding = FloatArray(embedding.size) { i -> (embedding[i] - oq.zeroPoint) * oq.scale }
+            }
+            l2Normalize(embedding)
+        }.getOrNull()
     }
 
     override fun close() {
@@ -64,13 +77,20 @@ class TfliteEmbedder private constructor(
     }
 
     companion object {
-        const val INPUT_SIZE = 112
         const val ASSET_PATH = "models/mobilefacenet_int8.tflite"
 
         fun create(context: Context): TfliteEmbedder? = runCatching {
             val buffer = loadModel(context) ?: return null
-            val options = Interpreter.Options().apply { setNumThreads(2) }
-            TfliteEmbedder(Interpreter(buffer, options))
+            val interpreter = Interpreter(buffer, Interpreter.Options().apply { setNumThreads(2) })
+            val inputShape = interpreter.getInputTensor(0).shape()
+            val outputShape = interpreter.getOutputTensor(0).shape()
+            val size = inputShape.getOrNull(1) ?: 112
+            val dim = outputShape.lastOrNull() ?: 0
+            if (size !in 32..512 || dim < 64) {
+                runCatching { interpreter.close() }
+                return null
+            }
+            TfliteEmbedder(interpreter, size, dim)
         }.getOrNull()
 
         private fun loadModel(context: Context): ByteBuffer? = runCatching {
@@ -96,13 +116,13 @@ class TfliteEmbedder private constructor(
             return FloatArray(values.size) { i -> (values[i] / norm).toFloat() }
         }
 
-        private fun cropAligned(bitmap: Bitmap, box: android.graphics.RectF): Bitmap? = runCatching {
+        private fun cropAligned(bitmap: Bitmap, box: RectF, size: Int): Bitmap? = runCatching {
             val left = (box.left - box.width() * 0.15f).toInt().coerceIn(0, bitmap.width - 2)
             val top = (box.top - box.height() * 0.2f).toInt().coerceIn(0, bitmap.height - 2)
             val right = (box.right + box.width() * 0.15f).toInt().coerceIn(left + 2, bitmap.width)
             val bottom = (box.bottom + box.height() * 0.2f).toInt().coerceIn(top + 2, bitmap.height)
             Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top).let { raw ->
-                val scaled = Bitmap.createScaledBitmap(raw, INPUT_SIZE, INPUT_SIZE, true)
+                val scaled = Bitmap.createScaledBitmap(raw, size, size, true)
                 if (scaled !== raw) raw.recycle()
                 scaled
             }
@@ -111,17 +131,16 @@ class TfliteEmbedder private constructor(
 }
 
 /**
- * 未打包深度模型时的可用回退：对齐后 16×12 灰度网格 + 局部标准化 + L2 归一化。
- * 相似度判定路径与深度特征完全一致（≥80% 且 cos ≥ COS_STAR），不会跳过验证。
+ * 仅在深度模型缺失时使用：8×12 灰度网格 + 局部标准化 + L2 归一化，输出 96 维。
+ * 维度与深度模型不同，因此旧模板会触发"请重新录入"，不会与深度特征混用。
  */
 class GeometricEmbedder : FaceEmbedder {
 
     override val displayName: String = "几何纹理（演示模式）"
     override val isDeepModel: Boolean = false
+    override val embeddingDim: Int = COLS * ROWS
 
     override fun embed(bitmap: Bitmap, face: DetectedFace): FloatArray? = runCatching {
-        val cols = 12
-        val rows = 16
         val box: Rect = run {
             val l = face.box.left.toInt().coerceIn(0, bitmap.width - 2)
             val t = face.box.top.toInt().coerceIn(0, bitmap.height - 2)
@@ -130,11 +149,11 @@ class GeometricEmbedder : FaceEmbedder {
             Rect(l, t, r, b)
         }
         val raw = Bitmap.createBitmap(bitmap, box.left, box.top, box.width(), box.height())
-        val small = Bitmap.createScaledBitmap(raw, cols, rows, true)
+        val small = Bitmap.createScaledBitmap(raw, COLS, ROWS, true)
         if (small !== raw) raw.recycle()
 
-        val pixels = IntArray(cols * rows)
-        small.getPixels(pixels, 0, cols, 0, 0, cols, rows)
+        val pixels = IntArray(COLS * ROWS)
+        small.getPixels(pixels, 0, COLS, 0, 0, COLS, ROWS)
         small.recycle()
 
         val gray = DoubleArray(pixels.size) { i ->
@@ -153,4 +172,9 @@ class GeometricEmbedder : FaceEmbedder {
     }.getOrNull()
 
     override fun close() = Unit
+
+    private companion object {
+        const val COLS = 8
+        const val ROWS = 12
+    }
 }
