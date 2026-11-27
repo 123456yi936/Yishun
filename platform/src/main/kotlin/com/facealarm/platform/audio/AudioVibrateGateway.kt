@@ -2,6 +2,7 @@ package com.facealarm.platform.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -15,12 +16,38 @@ class AudioVibrateGateway(
 
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
+    private var pausedByFocusLoss = false
+
+    private val audioManager: AudioManager? by lazy {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                pausedByFocusLoss = true
+                pause()
+            }
+
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (pausedByFocusLoss) {
+                    pausedByFocusLoss = false
+                    resume()
+                }
+            }
+
+            else -> Unit
+        }
+    }
 
     var isPlaying: Boolean = false
         private set
 
     fun start(): Boolean {
         if (isPlaying && player?.isPlaying == true) return true
+        requestFocus()
         val ok = runCatching {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
@@ -48,6 +75,7 @@ class AudioVibrateGateway(
     }
 
     fun resume() {
+        requestFocus()
         runCatching { player?.start() }
         startVibration()
     }
@@ -60,7 +88,21 @@ class AudioVibrateGateway(
         player = null
         runCatching { vibrator?.cancel() }
         vibrator = null
+        runCatching { audioManager?.abandonAudioFocus(focusListener) }
         isPlaying = false
+    }
+
+    private fun requestFocus() {
+        runCatching {
+            audioManager?.requestAudioFocus(
+                focusListener,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+                AudioManager.AUDIOFOCUS_GAIN,
+            )
+        }
     }
 
     private fun startVibration() {

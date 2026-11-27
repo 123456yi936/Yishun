@@ -188,6 +188,12 @@ jobs:
       - name: Verify artifact
         run: node scripts/ci/verify-artifact.mjs
 
+      - name: Verify bundled face model
+        run: |
+          unzip -l dist/face-alarm.apk | grep -q "assets/models/mobilefacenet_int8.tflite" \
+            && echo "model bundled: $(unzip -l dist/face-alarm.apk | grep mobilefacenet)" \
+            || { echo "::error title=model::APK 内未找到人脸模型 assets/models/mobilefacenet_int8.tflite"; exit 1; }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -200,7 +206,7 @@ jobs:
           retention-days: 30
 
       - name: Publish release asset
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && steps.signing.outputs.status == 'signed'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}

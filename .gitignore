@@ -12,4 +12,8 @@ captures/
 *.keystore
 *.jks
 keystore.properties
+.signing/
+*.p12
+*.b64
+*.pem
 node_modules/
