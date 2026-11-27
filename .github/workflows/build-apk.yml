@@ -173,7 +173,16 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > ci-keystore.p12
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n\t ' | base64 -di > ci-keystore.p12 2>/dev/null || true
+            if [ ! -s ci-keystore.p12 ]; then
+              echo "::error title=signing::keystore 解码失败（base64 长度 ${#KEYSTORE_B64}），请重新复制单行 base64 到 ANDROID_KEYSTORE_BASE64"
+              exit 1
+            fi
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error title=signing::签名密码或别名为空"
+              exit 1
+            fi
+            echo "::warning title=signing::keystore 解码成功，字节数 $(wc -c < ci-keystore.p12)"
             printf 'storeFile=ci-keystore.p12\nstoreType=PKCS12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
             echo "status=signed" >> "$GITHUB_OUTPUT"
