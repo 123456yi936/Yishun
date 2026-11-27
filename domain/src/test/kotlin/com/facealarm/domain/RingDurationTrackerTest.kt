@@ -49,7 +49,19 @@ class RingDurationTrackerTest {
         tracker.pause(180_000L)
         tracker.resume(240_000L)
         assertEquals(180_000L, tracker.elapsedMs(300_000L))
-        assertTrue(tracker.isForceCloseUnlocked(300_000L))
+        assertFalse(tracker.isForceCloseUnlocked(300_000L))
+    }
+
+    @Test
+    fun interruptionsStillReachFiveMinutes() {
+        val tracker = RingDurationTracker()
+        tracker.start(0L)
+        tracker.pause(120_000L)
+        tracker.resume(180_000L)
+        tracker.pause(300_000L)
+        tracker.resume(360_000L)
+        assertEquals(300_000L, tracker.elapsedMs(420_000L))
+        assertTrue(tracker.isForceCloseUnlocked(420_000L))
     }
 
     @Test

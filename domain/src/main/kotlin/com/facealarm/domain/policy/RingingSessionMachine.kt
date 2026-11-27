@@ -16,7 +16,7 @@ class RingingSessionMachine(initial: SessionState = SessionState.TRIGGERED) {
 
     fun beginRinging() = transition(SessionState.RINGING_LOCKED)
 
-    fun unlockForceClose() = transition(SessionState.RINGING_UNLOCKED, from = SessionState.RINGING_LOCKED)
+    fun unlockForceClose() = transition(SessionState.RINGING_UNLOCKED)
 
     fun markVerified() {
         assertTransition(current, SessionState.VERIFIED)
