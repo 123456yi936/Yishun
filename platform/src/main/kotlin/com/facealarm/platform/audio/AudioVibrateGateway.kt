@@ -92,14 +92,12 @@ class AudioVibrateGateway(
         isPlaying = false
     }
 
+    @Suppress("DEPRECATION")
     private fun requestFocus() {
         runCatching {
             audioManager?.requestAudioFocus(
                 focusListener,
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
+                AudioManager.STREAM_ALARM,
                 AudioManager.AUDIOFOCUS_GAIN,
             )
         }
