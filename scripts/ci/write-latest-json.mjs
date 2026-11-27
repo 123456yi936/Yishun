@@ -12,38 +12,63 @@ const fallback = {
   sizeBytes: 0,
 };
 
-function deriveFromDist() {
-  if (!existsSync('dist')) return null;
-  const files = readdirSync('dist').filter((name) => name.endsWith('.apk'));
-  if (files.length === 0) return null;
-  const versioned = files.find((name) => name.startsWith('face-alarm-v')) || 'face-alarm.apk';
-  if (!files.includes(versioned)) return null;
-  const path = join('dist', versioned);
-  const bytes = readFileSync(path);
-  const matched = versioned.match(/face-alarm-v(.+)\.apk/);
-  return {
-    version: matched ? matched[1] : process.env.VERSION_NAME || fallback.version,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-    sizeBytes: statSync(path).size,
-  };
+function collectUnder(root) {
+  const results = [];
+  const stack = [[root, 0]];
+  while (stack.length > 0) {
+    const [dir, level] = stack.pop();
+    if (level > 4 || !existsSync(dir)) continue;
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name === '.git' || entry.name === 'node_modules') continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push([full, level + 1]);
+      } else {
+        results.push(full);
+      }
+    }
+  }
+  return results;
 }
 
+const candidates = [];
+if (existsSync('dist')) candidates.push(...collectUnder('dist'));
+if (existsSync('.')) {
+  for (const name of readdirSync('.')) {
+    if (name.endsWith('.apk') || name.endsWith('apk-meta.json')) candidates.push(join('.', name));
+  }
+}
+
+const apkFiles = candidates.filter((file) => file.endsWith('.apk'));
+const metaFiles = candidates.filter((file) => file.endsWith('apk-meta.json'));
+
 let meta = { ...fallback };
-const metaPath = join('dist', 'apk-meta.json');
-if (existsSync(metaPath)) {
+if (metaFiles.length > 0) {
   try {
-    meta = { ...meta, ...JSON.parse(readFileSync(metaPath, 'utf8')) };
+    meta = { ...meta, ...JSON.parse(readFileSync(metaFiles[0], 'utf8')) };
   } catch (error) {
     console.warn('apk-meta.json 解析失败，改用 APK 文件推导', error);
   }
 }
 
 if (!meta.sha256 || !meta.sizeBytes) {
-  const derived = deriveFromDist();
-  if (derived) {
-    meta = { ...meta, ...derived };
+  const apk = apkFiles.find((file) => /face-alarm-v.+\.apk$/.test(file)) ||
+    apkFiles.find((file) => file.endsWith('face-alarm.apk'));
+  if (apk) {
+    const bytes = readFileSync(apk);
+    meta.sha256 = createHash('sha256').update(bytes).digest('hex');
+    meta.sizeBytes = statSync(apk).size;
+    const matched = apk.match(/face-alarm-v(.+)\.apk$/);
+    if (matched) meta.version = matched[1];
+    console.log('derived from apk:', apk);
   } else {
-    console.warn('dist 中未找到 APK，保留兜底数据');
+    console.warn('未找到 APK，保留兜底数据');
   }
 }
 
