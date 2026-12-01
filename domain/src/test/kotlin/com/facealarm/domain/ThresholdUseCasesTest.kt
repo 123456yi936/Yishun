@@ -10,6 +10,7 @@ import com.facealarm.domain.repository.ThresholdConfigRepository
 import com.facealarm.domain.usecase.ThresholdUseCases
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -41,7 +42,7 @@ private class FakeClock : Clock {
 class ThresholdUseCasesTest {
 
     @Test
-    fun unconfirmedChangeRejected() {
+    fun unconfirmedChangeRejected() = runBlocking {
         val repo = FakeThresholdRepository()
         val useCases = ThresholdUseCases(repo, FakeJournal(), FakeClock())
         val result = useCases.change(70, confirmed = false)
@@ -51,7 +52,7 @@ class ThresholdUseCasesTest {
     }
 
     @Test
-    fun outOfRangeRejected() {
+    fun outOfRangeRejected() = runBlocking {
         val repo = FakeThresholdRepository()
         val useCases = ThresholdUseCases(repo, FakeJournal(), FakeClock())
         assertIs<DomainResult.Err>(useCases.change(59, confirmed = true))
@@ -60,7 +61,7 @@ class ThresholdUseCasesTest {
     }
 
     @Test
-    fun validChangePersistsAndJournals() {
+    fun validChangePersistsAndJournals() = runBlocking {
         val repo = FakeThresholdRepository(80)
         val journal = FakeJournal()
         val useCases = ThresholdUseCases(repo, journal, FakeClock())
@@ -74,11 +75,9 @@ class ThresholdUseCasesTest {
     }
 
     @Test
-    fun readCurrentReturnsConfiguredValue() {
+    fun readCurrentReturnsConfiguredValue() = runBlocking {
         val repo = FakeThresholdRepository(88)
         val useCases = ThresholdUseCases(repo, FakeJournal(), FakeClock())
-        kotlinx.coroutines.runBlocking {
-            assertEquals(88, useCases.readCurrent())
-        }
+        assertEquals(88, useCases.readCurrent())
     }
 }
