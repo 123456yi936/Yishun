@@ -58,7 +58,7 @@ class MigrationV2ToV3Test {
     @Test
     fun upgradeAddsThresholdColumnWithDefaultForOldRows() {
         val context = RuntimeEnvironment.getApplication()
-        val name = "migration_test.db"
+        val name = FaceAlarmDatabase.DB_NAME
         context.deleteDatabase(name)
         createV2Database(context, name)
 
