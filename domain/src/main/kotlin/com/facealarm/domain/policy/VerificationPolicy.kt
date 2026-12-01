@@ -1,10 +1,20 @@
 package com.facealarm.domain.policy
 
 /**
- * 不可绕过的核心门槛。UI、通知、数据库约束三层共同校验，任何层都不得提供运行时覆盖入口。
+ * 核心门槛常量。
+ *
+ * 注意：停铃相似度阈值自 v1.1.0 起改为“用户可配置”，运行时值从 ThresholdConfigRepository 读取；
+ * 此处 STOP_SIMILARITY_THRESHOLD_PERCENT 仅作默认值语义保留，不再用于运行时判定。
+ * 其余门槛（5 分钟强关、比对预算、活体超时、留存）保持不可配置。
  */
 object VerificationPolicy {
+    const val DEFAULT_STOP_THRESHOLD_PERCENT: Int = 80
+    const val MIN_STOP_THRESHOLD_PERCENT: Int = 60
+    const val MAX_STOP_THRESHOLD_PERCENT: Int = 95
+
+    @Deprecated("运行时阈值请使用 ThresholdConfigRepository.current()")
     const val STOP_SIMILARITY_THRESHOLD_PERCENT: Int = 80
+
     const val FORCE_CLOSE_AFTER_MS: Long = 300_000L
     const val VERIFY_LATENCY_BUDGET_MS: Long = 1_500L
     const val LIVENESS_TIMEOUT_MS: Long = 6_000L

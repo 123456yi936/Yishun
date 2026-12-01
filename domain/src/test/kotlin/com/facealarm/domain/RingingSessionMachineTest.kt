@@ -44,11 +44,18 @@ class RingingSessionMachineTest {
     @Test
     fun verifyRequiresThresholdVersionAndQuality() {
         val machine = ringing()
-        assertTrue(machine.canVerify(true, true, 80.0, 3, 3))
-        assertFalse(machine.canVerify(true, true, 79.9, 3, 3))
-        assertFalse(machine.canVerify(false, true, 99.0, 3, 3))
-        assertFalse(machine.canVerify(true, false, 99.0, 3, 3))
-        assertFalse(machine.canVerify(true, true, 99.0, 2, 3))
+        assertTrue(machine.canVerify(true, true, 80.0, 80, 3, 3))
+        assertFalse(machine.canVerify(true, true, 79.9, 80, 3, 3))
+        assertFalse(machine.canVerify(false, true, 99.0, 80, 3, 3))
+        assertFalse(machine.canVerify(true, false, 99.0, 80, 3, 3))
+        assertFalse(machine.canVerify(true, true, 99.0, 80, 2, 3))
+    }
+
+    @Test
+    fun verifyUsesConfiguredThreshold() {
+        val machine = ringing()
+        assertTrue(machine.canVerify(true, true, 70.0, 70, 3, 3))
+        assertFalse(machine.canVerify(true, true, 70.0, 71, 3, 3))
     }
 
     @Test

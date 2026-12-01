@@ -5,8 +5,9 @@ import kotlin.math.roundToInt
 
 object CalibrationTable {
     const val COS_STAR: Double = 0.42
-    const val SLOPE_BELOW_STAR: Double = 35.0
+    const val SLOPE_BELOW_STAR: Double = 200.0
     const val SLOPE_ABOVE_STAR: Double = 120.0
+    const val REFERENCE_PERCENT: Double = 80.0
     const val MIN_PERCENT: Double = 0.0
     const val MAX_PERCENT: Double = 100.0
     const val EXPECTED_DIM: Int = 192
@@ -16,21 +17,24 @@ class ModelContractViolation(message: String) : IllegalArgumentException(message
 
 object SimilarityScorer {
 
+    /**
+     * 余弦 → 展示分（0–100）。锚点固定：COS_STAR 恒映射到 REFERENCE_PERCENT，不随运行时阈值漂移，
+     * 从而同一余弦在任何阈值下展示分一致、历史记录可比。
+     */
     fun scorePercent(cosine: Double): Double {
         val clampedCos = cosine.coerceIn(-1.0, 1.0)
         val raw = if (clampedCos <= CalibrationTable.COS_STAR) {
-            VerificationPolicy.STOP_SIMILARITY_THRESHOLD_PERCENT -
+            CalibrationTable.REFERENCE_PERCENT -
                 (CalibrationTable.COS_STAR - clampedCos) * CalibrationTable.SLOPE_BELOW_STAR
         } else {
-            VerificationPolicy.STOP_SIMILARITY_THRESHOLD_PERCENT +
+            CalibrationTable.REFERENCE_PERCENT +
                 (clampedCos - CalibrationTable.COS_STAR) * CalibrationTable.SLOPE_ABOVE_STAR
         }
         return raw.coerceIn(CalibrationTable.MIN_PERCENT, CalibrationTable.MAX_PERCENT)
     }
 
-    fun isPass(cosine: Double): Boolean =
-        scorePercent(cosine) >= VerificationPolicy.STOP_SIMILARITY_THRESHOLD_PERCENT &&
-            cosine >= CalibrationTable.COS_STAR
+    fun isPass(cosine: Double, thresholdPercent: Int): Boolean =
+        VerificationThresholdPolicy.isPass(scorePercent(cosine), thresholdPercent)
 
     fun cosine(a: FloatArray, b: FloatArray): Double {
         if (a.size != b.size) throw ModelContractViolation("特征维度不一致：${a.size} vs ${b.size}")

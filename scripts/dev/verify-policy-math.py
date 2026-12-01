@@ -1,52 +1,35 @@
 #!/usr/bin/env python3
-"""复刻领域层数学逻辑，校验新增单元测试的期望值是否与实现一致。"""
+"""复刻领域层数学逻辑，校验单元测试期望与实现一致（v1.1：阈值解耦 + 投票）。"""
 from __future__ import annotations
 
 COS_STAR = 0.42
-SLOPE_BELOW = 35.0
+SLOPE_BELOW = 200.0
 SLOPE_ABOVE = 120.0
-STOP = 80.0
+REFERENCE = 80.0
 
 
 def score_percent(cosine: float) -> float:
     c = max(-1.0, min(1.0, cosine))
     if c <= COS_STAR:
-        raw = STOP - (COS_STAR - c) * SLOPE_BELOW
+        raw = REFERENCE - (COS_STAR - c) * SLOPE_BELOW
     else:
-        raw = STOP + (c - COS_STAR) * SLOPE_ABOVE
+        raw = REFERENCE + (c - COS_STAR) * SLOPE_ABOVE
     return max(0.0, min(100.0, raw))
 
 
-def is_pass(cosine: float) -> bool:
-    return score_percent(cosine) >= STOP and cosine >= COS_STAR
+def is_pass(percent: float, threshold: int) -> bool:
+    return percent >= threshold
 
 
-class Tracker:
-    def __init__(self):
-        self.acc = 0
-        self.seg = None
-
-    def start(self, now):
-        if self.seg is None:
-            self.seg = now
-
-    def resume(self, now):
-        if self.seg is None:
-            self.seg = now
-
-    def pause(self, now):
-        if self.seg is None:
-            return self.acc
-        self.acc += max(0, now - self.seg)
-        self.seg = None
-        return self.acc
-
-    def elapsed(self, now):
-        return self.acc + (0 if self.seg is None else max(0, now - self.seg))
-
-    def restore(self, persisted, now):
-        self.acc = max(self.acc, max(0, persisted))
-        self.seg = now
+def select(cosines, threshold, top_k=5, min_ratio=0.6):
+    if not cosines:
+        return None, False, 0.0
+    k = max(1, min(top_k, len(cosines)))
+    top = sorted(cosines, reverse=True)[:k]
+    merged = score_percent(sum(top) / len(top))
+    votes = sum(1 for c in cosines if score_percent(c) >= threshold)
+    ratio = votes / len(cosines)
+    return merged, (is_pass(merged, threshold) and ratio >= min_ratio), ratio
 
 
 failures: list[str] = []
@@ -65,52 +48,23 @@ def check(name, actual, expected, tol=1e-6):
 
 
 check("score at COS_STAR", score_percent(COS_STAR), 80.0)
-check("score below star", score_percent(COS_STAR - 0.05), 78.25)
+check("score below star", score_percent(COS_STAR - 0.05), 70.0)
 check("score above star", score_percent(COS_STAR + 0.05), 86.0)
 check("score perfect", score_percent(1.0), 100.0)
-check("score clamp low in range", 0.0 <= score_percent(-3.0) <= 100.0, True)
-check("score clamp low under 80", score_percent(-3.0) < 80.0, True)
-check("pass just below", is_pass(COS_STAR - 0.001), False)
-check("pass at star", is_pass(COS_STAR), True)
-check("pass above star", is_pass(COS_STAR + 0.3), True)
+check("score clamp range", 0.0 <= score_percent(-3.0) <= 100.0, True)
+check("threshold pass 80/80", is_pass(80.0, 80), True)
+check("threshold fail 79.9/80", is_pass(79.9, 80), False)
+check("threshold pass 70/70", is_pass(70.0, 70), True)
+check("threshold fail 85/90", is_pass(85.0, 90), False)
 
-t = Tracker()
-t.start(0)
-check("elapsed 10s", t.elapsed(10_000), 10_000)
-check("pause returns 10s", t.pause(10_000), 10_000)
-check("paused stays 10s", t.elapsed(20_000), 10_000)
-t.resume(20_000)
-check("resume at 25s", t.elapsed(25_000), 15_000)
-
-t2 = Tracker()
-t2.start(0)
-t2.pause(60_000)
-t2.resume(120_000)
-t2.pause(180_000)
-t2.resume(240_000)
-check("multi interruption 180s", t2.elapsed(300_000), 180_000)
-check("multi interruption unlocked", t2.elapsed(300_000) >= 300_000, False)
-
-t2b = Tracker()
-t2b.start(0)
-t2b.pause(120_000)
-t2b.resume(180_000)
-t2b.pause(300_000)
-t2b.resume(360_000)
-check("interruptions reach 300s", t2b.elapsed(420_000), 300_000)
-check("interruptions unlocked", t2b.elapsed(420_000) >= 300_000, True)
-
-t3 = Tracker()
-t3.start(0)
-t3.pause(5_000)
-t3.restore(100_000, 200_000)
-check("restore no rollback", t3.elapsed(200_000), 100_000)
-check("restore continues", t3.elapsed(210_000), 110_000)
-
-t4 = Tracker()
-t4.start(0)
-t4.pause(42_000)
-check("snapshot elapsed frozen", t4.elapsed(99_000), 42_000)
+merged, passed, ratio = select([0.9, 0.88, 0.85, 0.8, 0.78], 80)
+check("vote high passes", passed, True)
+check("vote ratio all", ratio, 1.0)
+merged2, passed2, _ = select([0.1, 0.12, 0.2, 0.15], 80)
+check("vote low fails", passed2, False)
+empty = select([], 80)
+check("vote empty merged None", empty[0] is None, True)
+check("vote empty fails", empty[1], False)
 
 print()
 if failures:

@@ -39,12 +39,13 @@ class RingingSessionMachine(initial: SessionState = SessionState.TRIGGERED) {
         livenessPassed: Boolean,
         qualityPassed: Boolean,
         similarityPercent: Double,
+        thresholdPercent: Int,
         sessionTemplateVersion: Int,
         currentTemplateVersion: Int,
     ): Boolean =
         livenessPassed &&
             qualityPassed &&
-            similarityPercent >= VerificationPolicy.STOP_SIMILARITY_THRESHOLD_PERCENT &&
+            VerificationThresholdPolicy.isPass(similarityPercent, thresholdPercent) &&
             sessionTemplateVersion == currentTemplateVersion
 
     fun assertTransition(from: SessionState, to: SessionState) {

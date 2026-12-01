@@ -3,6 +3,7 @@ package com.facealarm.domain.repository
 import com.facealarm.domain.model.Alarm
 import com.facealarm.domain.model.AlarmEvent
 import com.facealarm.domain.model.AlarmId
+import com.facealarm.domain.model.DomainResult
 import com.facealarm.domain.model.FaceTemplate
 import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.LastResult
@@ -12,7 +13,6 @@ import com.facealarm.domain.model.SessionId
 import com.facealarm.domain.model.SessionState
 import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.model.VerificationRecord
-import com.facealarm.domain.model.DomainResult
 import kotlinx.coroutines.flow.Flow
 
 interface AlarmRepository {
@@ -69,11 +69,19 @@ interface EventJournal {
     suspend fun append(event: AlarmEvent)
 }
 
+/** 停铃阈值的运行时配置源（默认 80、范围 60–95）。 */
+interface ThresholdConfigRepository {
+    fun observe(): Flow<Int>
+    suspend fun current(): Int
+    suspend fun update(value: Int): DomainResult<Int>
+}
+
 data class VerificationOutcome(
     val passed: Boolean,
     val similarityPercent: Double?,
     val failureReason: FailureReason?,
     val latencyMs: Long,
+    val thresholdPercent: Int = 80,
 )
 
 interface FaceVerificationGateway {

@@ -1,6 +1,5 @@
 package com.facealarm.app.ui.ringing
 
-import android.os.SystemClock
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +38,7 @@ import com.facealarm.app.ui.theme.Dimens
 import com.facealarm.domain.model.Alarm
 import com.facealarm.domain.model.AlarmId
 import com.facealarm.domain.model.Conclusion
-
+import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.policy.SimilarityScorer
 import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.domain.repository.VerificationOutcome
@@ -66,7 +65,9 @@ fun RingingVerifyScreen(
     var outcome by remember { mutableStateOf<VerificationOutcome?>(null) }
     var verifying by remember { mutableStateOf(false) }
     var showForceClose by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf("请正对镜头，轻微转头完成活体验证") }
+    var hint by remember { mutableStateOf("请正对镜头，完成活体验证") }
+    var liveSimilarity by remember { mutableStateOf<Double?>(null) }
+    var templateEmbedding by remember { mutableStateOf<FloatArray?>(null) }
 
     val controller = remember { CameraController(context, ModelSelfCheck.createEmbedder(context)) }
     DisposableEffect(Unit) {
@@ -81,6 +82,24 @@ fun RingingVerifyScreen(
                 ?: elapsed
             if (alarm == null) alarm = container.alarms.getById(alarmId)
             delay(1_000)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val state = container.templates.current()
+        if (state is TemplateState.Available) templateEmbedding = state.embedding
+        controller.warmUp()
+        while (isActive) {
+            val target = templateEmbedding
+            val embedding = controller.peekLatestUsable()?.embedding
+            liveSimilarity = if (target != null && embedding != null) {
+                runCatching {
+                    SimilarityScorer.scorePercent(SimilarityScorer.cosine(target, embedding))
+                }.getOrNull()
+            } else {
+                null
+            }
+            delay(180)
         }
     }
 
@@ -115,12 +134,12 @@ fun RingingVerifyScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(Dimens.Space24))
+        Spacer(Modifier.height(Dimens.Space16))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(340.dp)
+                .height(320.dp)
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.Radius28)),
         ) {
             AndroidView(
@@ -137,7 +156,12 @@ fun RingingVerifyScreen(
             )
         }
 
-        Spacer(Modifier.height(Dimens.Space16))
+        Spacer(Modifier.height(Dimens.Space12))
+        Text(
+            text = "实时相似度：" + SimilarityScorer.percentToDisplay(liveSimilarity),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
         Text(
             text = hint,
             style = MaterialTheme.typography.bodyLarge,
@@ -146,11 +170,8 @@ fun RingingVerifyScreen(
 
         outcome?.let { result ->
             Spacer(Modifier.height(Dimens.Space8))
-            val scoreText = if (result.similarityPercent == null) {
-                "相似度 —"
-            } else {
-                "相似度 ${SimilarityScorer.percentToDisplay(result.similarityPercent)}"
-            }
+            val scoreText = "相似度 " + SimilarityScorer.percentToDisplay(result.similarityPercent) +
+                "（阈值 ${result.thresholdPercent}%）"
             Text(
                 text = if (result.passed) "$scoreText · 验证通过" else "$scoreText · ${
                     result.failureReason?.message() ?: "验证未通过"
@@ -161,7 +182,7 @@ fun RingingVerifyScreen(
             )
         }
 
-        Spacer(Modifier.height(Dimens.Space24))
+        Spacer(Modifier.height(Dimens.Space16))
         PrimaryButton(
             text = if (verifying) "验证中…" else "开始验证",
             enabled = !verifying,
@@ -169,10 +190,15 @@ fun RingingVerifyScreen(
                 scope.launch {
                     verifying = true
                     outcome = null
-                    hint = "请正对镜头并轻微左右转头"
+                    hint = "请正对镜头并轻微转动头部"
                     controller.clear()
                     val session = container.sessions.activeForAlarm(alarmId)
-                    val gateway = FaceVerificationServiceImpl(controller, container.templates, container.clock)
+                    val gateway = FaceVerificationServiceImpl(
+                        controller,
+                        container.templates,
+                        container.clock,
+                        container.thresholds,
+                    )
                     val result = gateway.verify(session?.templateVersionAtStart ?: 0)
                     outcome = result
                     hint = if (result.passed) "验证通过" else "请重新验证"

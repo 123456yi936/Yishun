@@ -2,20 +2,19 @@ package com.facealarm.domain.usecase
 
 import com.facealarm.domain.model.Alarm
 import com.facealarm.domain.model.Conclusion
-import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.LastResult
 import com.facealarm.domain.model.RecordId
 import com.facealarm.domain.model.SessionId
 import com.facealarm.domain.model.SessionState
 import com.facealarm.domain.model.VerificationRecord
-import com.facealarm.domain.repository.VerificationOutcome
 import com.facealarm.domain.model.getOrNull
 import com.facealarm.domain.policy.NextTriggerCalculator
-import com.facealarm.domain.policy.RingingSessionMachine
 import com.facealarm.domain.repository.AlarmRepository
 import com.facealarm.domain.repository.AlarmScheduler
 import com.facealarm.domain.repository.Clock
 import com.facealarm.domain.repository.RingingSessionRepository
+import com.facealarm.domain.repository.ThresholdConfigRepository
+import com.facealarm.domain.repository.VerificationOutcome
 import com.facealarm.domain.repository.VerificationRecordRepository
 import java.time.ZoneId
 
@@ -25,6 +24,7 @@ class SessionFinalizer(
     private val records: VerificationRecordRepository,
     private val scheduler: AlarmScheduler,
     private val clock: Clock,
+    private val thresholds: ThresholdConfigRepository,
     private val zoneProvider: () -> ZoneId,
 ) {
 
@@ -36,6 +36,7 @@ class SessionFinalizer(
         ringElapsedMs: Long,
     ): RecordId? {
         val now = clock.nowEpochMs()
+        val threshold = thresholds.current()
         val state = when (conclusion) {
             Conclusion.PASSED -> SessionState.VERIFIED
             Conclusion.FORCED_CLOSE -> SessionState.FORCE_CLOSED
@@ -54,9 +55,9 @@ class SessionFinalizer(
             failureReason = outcome?.failureReason,
             ringElapsedMs = ringElapsedMs,
             stoppedAtEpochMs = now,
+            thresholdPercent = threshold,
         )
-        val result = records.append(record)
-        val recordId = result.getOrNull()
+        val recordId = records.append(record).getOrNull()
 
         val lastResult = when (conclusion) {
             Conclusion.PASSED -> LastResult.PASSED

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.facealarm.app.AppContainer
+import com.facealarm.app.ui.capture.FaceCaptureContent
 import com.facealarm.app.ui.components.PrimaryButton
 import com.facealarm.app.ui.components.SectionHeader
 import com.facealarm.app.ui.theme.Dimens
@@ -43,11 +46,15 @@ fun OnboardingFlow(
     var step by remember { mutableIntStateOf(0) }
     var showSkipConfirm by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var threshold by remember { mutableIntStateOf(container.thresholdUseCasesValue()) }
 
     var status by remember { mutableStateOf(gateway.status()) }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.Space48),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.Space32),
     ) {
         Text("第 ${step + 1} / 3 步", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(Dimens.Space16))
@@ -76,21 +83,24 @@ fun OnboardingFlow(
             1 -> {
                 SectionHeader(
                     title = "录入本人人脸",
-                    subtitle = "全应用只维护一份本人模板，所有闹钟共享。更换模板会立即作用于全部闹钟。",
+                    subtitle = "全应用只维护一份本人模板，所有闹钟共享。可直接在下方开始录入，无需退出引导。",
                 )
                 Spacer(Modifier.height(Dimens.Space16))
-                Text(
-                    "请回到主界面点击「录入本人人脸」，正对镜头完成采集。模板将加密保存在本机，不会上传。",
-                    style = MaterialTheme.typography.bodyMedium,
+                FaceCaptureContent(
+                    container = container,
+                    onCaptured = {
+                        message = "录入完成，可以继续下一步"
+                        step = 2
+                    },
                 )
-                Spacer(Modifier.height(Dimens.Space24))
-                PrimaryButton(text = "我已完成录入", onClick = { step = 2 })
+                Spacer(Modifier.height(Dimens.Space16))
+                TextButton(onClick = { step = 2 }) { Text("稍后录入，先继续") }
             }
 
             else -> {
                 SectionHeader(
                     title = "创建第一个闹钟",
-                    subtitle = "响铃后完成人脸验证（相似度 ≥80%）即可停铃。",
+                    subtitle = "响铃后完成人脸验证（相似度需达到当前阈值 $threshold%）即可停铃。",
                 )
                 Spacer(Modifier.height(Dimens.Space16))
                 PrimaryButton(text = "创建 7:00 示例闹钟", onClick = {
@@ -109,7 +119,7 @@ fun OnboardingFlow(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(Dimens.Space24))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { showSkipConfirm = true }) { Text("跳过引导") }
         }
@@ -132,11 +142,13 @@ fun OnboardingFlow(
             onDismissRequest = { message = null },
             title = { Text("提示") },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { message = null; step = 1 }) { Text("去录入") } },
-            dismissButton = { TextButton(onClick = { message = null }) { Text("取消") } },
+            confirmButton = { TextButton(onClick = { message = null }) { Text("知道了") } },
         )
     }
 }
+
+private fun AppContainer.thresholdUseCasesValue(): Int =
+    kotlinx.coroutines.runBlocking { thresholdUseCases.readCurrent() }
 
 @Composable
 private fun PermissionRow(name: String, granted: Boolean) {

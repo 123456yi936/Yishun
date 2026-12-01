@@ -83,13 +83,13 @@ enum class FailureReason {
     fun message(): String = when (this) {
         FaceNotDetected -> "未检测到人脸，请正对镜头"
         MultipleFaces -> "画面中出现多张人脸，请独自入镜"
-        LowLight -> "光线太暗或过曝，请调整光线"
+        LowLight -> "光线不足或过曝，请调整光线"
         Blurred -> "画面模糊，请保持稳定"
         TooFar -> "人脸太小，请靠近镜头"
-        Occluded -> "面部被遮挡，请露出完整面部"
+        Occluded -> "面部被遮挡或角度过大，请正对镜头"
         LivenessFailed -> "未通过活体检测，请用本人面部验证"
         LivenessTimeout -> "活体检测超时，请重新验证"
-        SimilarityBelowThreshold -> "相似度不足 80%，请本人验证"
+        SimilarityBelowThreshold -> "相似度未达停铃阈值，请本人验证"
         TemplateChanged -> "本人模板已更换，请重新验证"
         CameraUnavailable -> "相机不可用，请检查权限"
         ModelUnavailable -> "设备不支持人脸比对"
@@ -106,6 +106,7 @@ data class VerificationRecord(
     val failureReason: FailureReason?,
     val ringElapsedMs: Long,
     val stoppedAtEpochMs: Long?,
+    val thresholdPercent: Int = 80,
 )
 
 enum class AlarmEventType {
@@ -124,6 +125,7 @@ enum class AlarmEventType {
     CLOCK_ANOMALY,
     LOG_REDACTION_HIT,
     RETENTION_PURGED,
+    THRESHOLD_CHANGED,
 }
 
 data class AlarmEvent(

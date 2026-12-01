@@ -53,15 +53,18 @@ fun AlarmListScreen(
     onCapture: () -> Unit,
     onRecords: () -> Unit,
     onAbout: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val alarms by container.alarms.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var templateState by remember { mutableStateOf<TemplateState>(TemplateState.Missing) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var threshold by remember { mutableStateOf(80) }
 
     LaunchedEffect(Unit) {
         templateState = container.templates.current()
+        threshold = container.thresholdUseCases.readCurrent()
         loading = false
     }
 
@@ -74,7 +77,7 @@ fun AlarmListScreen(
                     Column {
                         Text(text = "我的闹钟", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            text = "验证相似度需达到 80% 才能停铃",
+                            text = "验证相似度需达到 $threshold% 才能停铃",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -82,6 +85,7 @@ fun AlarmListScreen(
                 },
                 actions = {
                     InlineTextAction(text = "记录", onClick = onRecords)
+                    InlineTextAction(text = "设置", onClick = onSettings)
                     InlineTextAction(text = "关于", onClick = onAbout)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

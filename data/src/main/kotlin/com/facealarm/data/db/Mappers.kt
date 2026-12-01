@@ -117,5 +117,6 @@ fun Cursor.toRecord(): VerificationRecord {
         failureReason = if (isNull(reasonIndex)) null else FailureReason.valueOf(getString(reasonIndex)),
         ringElapsedMs = getLong(getColumnIndexOrThrow("ring_elapsed_ms")),
         stoppedAtEpochMs = if (isNull(stoppedIndex)) null else getLong(stoppedIndex),
+        thresholdPercent = getInt(getColumnIndexOrThrow("threshold_percent")),
     )
 }

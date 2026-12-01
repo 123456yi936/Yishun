@@ -2,25 +2,26 @@ package com.facealarm.platform.verify
 
 import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.TemplateState
+import com.facealarm.domain.policy.FrameVotingSelector
 import com.facealarm.domain.policy.LivenessChallenge
 import com.facealarm.domain.policy.LivenessPolicy
 import com.facealarm.domain.policy.LivenessResult
 import com.facealarm.domain.policy.QualityVerdict
 import com.facealarm.domain.policy.SimilarityScorer
-import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.domain.repository.Clock
 import com.facealarm.domain.repository.FaceTemplateRepository
 import com.facealarm.domain.repository.FaceVerificationGateway
+import com.facealarm.domain.repository.ThresholdConfigRepository
 import com.facealarm.domain.repository.VerificationOutcome
 import com.facealarm.platform.camera.CameraController
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
-import kotlin.math.sqrt
+import kotlin.random.Random
 
 class FaceVerificationServiceImpl(
     private val camera: CameraController,
     private val templates: FaceTemplateRepository,
     private val clock: Clock,
+    private val thresholds: ThresholdConfigRepository,
 ) : FaceVerificationGateway {
 
     @Volatile
@@ -32,27 +33,29 @@ class FaceVerificationServiceImpl(
         private set
 
     override suspend fun verify(sessionTemplateVersion: Int): VerificationOutcome {
+        // 阈值由服务内部读取，调用方无法传入，避免绕过
+        val threshold = thresholds.current()
         lastTemplateLabel = camera.embedderName
         val template = when (val state = templates.current()) {
             is TemplateState.Available -> state
-            TemplateState.Missing -> return failed(FailureReason.TemplateChanged)
-            is TemplateState.Unreadable -> return failed(FailureReason.ModelUnavailable)
+            TemplateState.Missing -> return failed(FailureReason.TemplateChanged, threshold)
+            is TemplateState.Unreadable -> return failed(FailureReason.ModelUnavailable, threshold)
         }
         if (template.template.version != sessionTemplateVersion) {
-            return failed(FailureReason.TemplateChanged)
+            return failed(FailureReason.TemplateChanged, threshold)
         }
         if (template.embedding.size != camera.embeddingDim) {
-            return failed(FailureReason.TemplateChanged)
+            return failed(FailureReason.TemplateChanged, threshold)
         }
 
-        val challenge = LivenessChallenge.TurnHead
+        val challenge = if (Random.nextBoolean()) LivenessChallenge.Blink else LivenessChallenge.TurnHead
         lastChallenge = challenge
 
         camera.clear()
         camera.warmUp()
-        delay(LIVENESS_CAPTURE_MS)
+        delay(CAPTURE_WINDOW_MS)
         val frames = camera.snapshotAndClear()
-        if (frames.isEmpty()) return failed(FailureReason.CameraUnavailable)
+        if (frames.isEmpty()) return failed(FailureReason.CameraUnavailable, threshold)
 
         val startCompare = clock.elapsedRealtimeMs()
 
@@ -60,7 +63,7 @@ class FaceVerificationServiceImpl(
         if (usable.isEmpty()) {
             val reason = (frames.lastOrNull()?.quality as? QualityVerdict.Rejected)?.reason
                 ?: FailureReason.FaceNotDetected
-            return failed(reason)
+            return failed(reason, threshold)
         }
 
         val samples = usable.mapNotNull { it.liveness }
@@ -71,47 +74,37 @@ class FaceVerificationServiceImpl(
                 similarityPercent = null,
                 failureReason = liveness.reason,
                 latencyMs = clock.elapsedRealtimeMs() - startCompare,
+                thresholdPercent = threshold,
             )
         }
 
-        val compared = runCatching {
-            withTimeout(VerificationPolicy.VERIFY_LATENCY_BUDGET_MS) {
-                val merged = averageEmbedding(usable.mapNotNull { it.embedding })
-                val cosine = SimilarityScorer.cosine(template.embedding, merged)
-                SimilarityScorer.scorePercent(cosine) to SimilarityScorer.isPass(cosine)
+        val cosines = usable.mapNotNull { frame ->
+            frame.embedding?.let { embedding ->
+                runCatching { SimilarityScorer.cosine(template.embedding, embedding) }.getOrNull()
             }
-        }.getOrNull() ?: return failed(FailureReason.ModelUnavailable)
+        }
+        if (cosines.isEmpty()) return failed(FailureReason.ModelUnavailable, threshold)
 
+        val vote = FrameVotingSelector.select(cosines, threshold)
         val latency = clock.elapsedRealtimeMs() - startCompare
         return VerificationOutcome(
-            passed = compared.second,
-            similarityPercent = compared.first,
-            failureReason = if (compared.second) null else FailureReason.SimilarityBelowThreshold,
+            passed = vote.passed,
+            similarityPercent = vote.mergedPercent,
+            failureReason = if (vote.passed) null else FailureReason.SimilarityBelowThreshold,
             latencyMs = latency,
+            thresholdPercent = threshold,
         )
     }
 
-    private fun failed(reason: FailureReason): VerificationOutcome = VerificationOutcome(
+    private fun failed(reason: FailureReason, threshold: Int): VerificationOutcome = VerificationOutcome(
         passed = false,
         similarityPercent = null,
         failureReason = reason,
         latencyMs = 0L,
+        thresholdPercent = threshold,
     )
 
-    private fun averageEmbedding(vectors: List<FloatArray>): FloatArray {
-        val dim = vectors.first().size
-        val sum = DoubleArray(dim)
-        vectors.forEach { vector ->
-            for (i in 0 until dim) sum[i] += vector[i].toDouble()
-        }
-        val avg = FloatArray(dim) { i -> (sum[i] / vectors.size).toFloat() }
-        var norm = 0.0
-        avg.forEach { norm += it.toDouble() * it }
-        norm = sqrt(norm).coerceAtLeast(1e-8)
-        return FloatArray(dim) { i -> (avg[i] / norm).toFloat() }
-    }
-
     private companion object {
-        const val LIVENESS_CAPTURE_MS = 2_600L
+        const val CAPTURE_WINDOW_MS = 2_400L
     }
 }

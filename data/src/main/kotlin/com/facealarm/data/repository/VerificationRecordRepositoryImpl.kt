@@ -42,6 +42,7 @@ class VerificationRecordRepositoryImpl(
             if (reason == null) putNull("failure_reason") else put("failure_reason", reason.name)
             put("ring_elapsed_ms", record.ringElapsedMs)
             if (stoppedAt == null) putNull("stopped_at") else put("stopped_at", stoppedAt)
+            put("threshold_percent", record.thresholdPercent)
         }
         val id = db().insertOrThrow(TABLE, null, values)
         changes.tryEmit(Unit)

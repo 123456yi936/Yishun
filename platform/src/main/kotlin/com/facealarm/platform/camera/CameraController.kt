@@ -151,6 +151,11 @@ class CameraController(
 
     fun clear() = synchronized(lock) { frames.clear() }
 
+    /** 只读：返回最近一帧“质量 OK 且含 embedding”的帧，不消费缓冲区，供页面实时相似度展示。 */
+    fun peekLatestUsable(): ProcessedFrame? = synchronized(lock) {
+        frames.lastOrNull { it.quality == QualityVerdict.Ok && it.embedding != null }
+    }
+
     suspend fun warmUp() = suspendCancellableCoroutine<Unit> { continuation ->
         if (bound) {
             continuation.resume(Unit)

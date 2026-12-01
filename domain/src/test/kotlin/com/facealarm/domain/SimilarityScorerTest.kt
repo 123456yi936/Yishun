@@ -13,20 +13,18 @@ import kotlin.test.assertTrue
 class SimilarityScorerTest {
 
     @Test
-    fun cosineAtStarMapsToEighty() {
+    fun cosineAtStarMapsToReferenceEighty() {
         assertEquals(80.0, SimilarityScorer.scorePercent(CalibrationTable.COS_STAR), 1e-6)
     }
 
     @Test
     fun belowStarMapsBelowEighty() {
-        val percent = SimilarityScorer.scorePercent(CalibrationTable.COS_STAR - 0.05)
-        assertTrue(percent < 80.0)
+        assertEquals(70.0, SimilarityScorer.scorePercent(CalibrationTable.COS_STAR - 0.05), 1e-6)
     }
 
     @Test
     fun aboveStarMapsAboveEighty() {
-        val percent = SimilarityScorer.scorePercent(CalibrationTable.COS_STAR + 0.05)
-        assertTrue(percent > 80.0)
+        assertEquals(86.0, SimilarityScorer.scorePercent(CalibrationTable.COS_STAR + 0.05), 1e-6)
     }
 
     @Test
@@ -43,10 +41,11 @@ class SimilarityScorerTest {
     }
 
     @Test
-    fun passRequiresBothPercentAndCosineFloor() {
-        assertFalse(SimilarityScorer.isPass(CalibrationTable.COS_STAR - 0.001))
-        assertTrue(SimilarityScorer.isPass(CalibrationTable.COS_STAR))
-        assertTrue(SimilarityScorer.isPass(CalibrationTable.COS_STAR + 0.3))
+    fun passUsesConfiguredThresholdOnPercent() {
+        assertFalse(SimilarityScorer.isPass(CalibrationTable.COS_STAR - 0.001, 80))
+        assertTrue(SimilarityScorer.isPass(CalibrationTable.COS_STAR, 80))
+        assertTrue(SimilarityScorer.isPass(CalibrationTable.COS_STAR + 0.3, 80))
+        assertTrue(SimilarityScorer.isPass(CalibrationTable.COS_STAR, 75))
     }
 
     @Test

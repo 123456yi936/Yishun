@@ -84,6 +84,7 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
                 failure_reason TEXT,
                 ring_elapsed_ms INTEGER NOT NULL CHECK(ring_elapsed_ms >= 0),
                 stopped_at INTEGER,
+                threshold_percent INTEGER NOT NULL DEFAULT 80,
                 CHECK (conclusion <> 'FORCED_CLOSE' OR ring_elapsed_ms >= 300000)
             )
             """.trimIndent(),
@@ -112,6 +113,10 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
             val values = android.content.ContentValues().apply { put("template_version", 0) }
             db.update("alarm", values, null, null)
         }
+        if (oldVersion < 3) {
+            // v3：记录新增“判定阈值”可追溯字段，非破坏加列，旧记录默认 80
+            db.execSQL("ALTER TABLE verification_record ADD COLUMN threshold_percent INTEGER NOT NULL DEFAULT 80")
+        }
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -124,7 +129,7 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DB_NAME = "face_alarm.db"
-        const val VERSION = 2
+        const val VERSION = 3
         const val TABLE_ALARM = "alarm"
         const val TABLE_TEMPLATE = "face_template"
         const val TABLE_SESSION = "ringing_session"

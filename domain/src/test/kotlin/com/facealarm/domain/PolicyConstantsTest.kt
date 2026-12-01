@@ -8,8 +8,14 @@ import kotlin.test.assertTrue
 class PolicyConstantsTest {
 
     @Test
-    fun stopThresholdIsEighty() {
-        assertEquals(80, VerificationPolicy.STOP_SIMILARITY_THRESHOLD_PERCENT)
+    fun defaultThresholdIsEighty() {
+        assertEquals(80, VerificationPolicy.DEFAULT_STOP_THRESHOLD_PERCENT)
+    }
+
+    @Test
+    fun thresholdRangeIsSixtyToNinetyFive() {
+        assertEquals(60, VerificationPolicy.MIN_STOP_THRESHOLD_PERCENT)
+        assertEquals(95, VerificationPolicy.MAX_STOP_THRESHOLD_PERCENT)
     }
 
     @Test

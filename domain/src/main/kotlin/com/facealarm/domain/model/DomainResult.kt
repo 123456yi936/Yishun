@@ -14,6 +14,8 @@ sealed class DomainError(val message: String) {
     data object ModelUnavailable : DomainError("设备不支持人脸比对（模型缺失）")
     data object CameraUnavailable : DomainError("相机不可用，请检查权限")
     data object ScheduleFailed : DomainError("闹钟排期失败，请重试")
+    data object InvalidThreshold : DomainError("停铃阈值需在 60–95 之间")
+    data object ThresholdChangeUnconfirmed : DomainError("修改停铃阈值需要二次确认")
     data class VerificationFailed(val reason: FailureReason, val similarityPercent: Double?) :
         DomainError(reason.message())
 }

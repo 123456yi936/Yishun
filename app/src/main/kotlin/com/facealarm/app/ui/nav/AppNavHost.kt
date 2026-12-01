@@ -11,6 +11,7 @@ import com.facealarm.app.ui.editor.AlarmEditorScreen
 import com.facealarm.app.ui.list.AlarmListScreen
 import com.facealarm.app.ui.onboarding.OnboardingFlow
 import com.facealarm.app.ui.records.RecordHistoryScreen
+import com.facealarm.app.ui.settings.SettingsScreen
 
 object Routes {
     const val ONBOARDING = "onboarding"
@@ -19,6 +20,7 @@ object Routes {
     const val CAPTURE = "capture"
     const val RECORDS = "records"
     const val ABOUT = "about"
+    const val SETTINGS = "settings"
 
     fun editor(alarmId: Long? = null): String =
         if (alarmId == null) "editor?alarmId=-1" else "editor?alarmId=$alarmId"
@@ -53,6 +55,7 @@ fun AppNavHost(container: AppContainer) {
                 onCapture = { navController.navigate(Routes.CAPTURE) },
                 onRecords = { navController.navigate(Routes.RECORDS) },
                 onAbout = { navController.navigate(Routes.ABOUT) },
+                onSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
 
@@ -79,6 +82,10 @@ fun AppNavHost(container: AppContainer) {
 
         composable(Routes.ABOUT) {
             AboutScreen(container = container, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.SETTINGS) {
+            SettingsScreen(container = container, onBack = { navController.popBackStack() })
         }
     }
 }

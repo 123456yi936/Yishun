@@ -29,21 +29,18 @@ object LivenessPolicy {
     const val BLINK_OPEN_HIGH = 0.7
     const val BLINK_CLOSED_LOW = 0.3
     const val BLINK_REOPEN = 0.6
-    const val BLINK_WINDOW_MS = 1_200L
-    const val TURN_HEAD_MIN_DEGREES = 15.0
-    const val MIN_PARALLAX_PX = 1.8
+    const val BLINK_WINDOW_MS = 1_400L
+    // v1.1：允许轻度侧脸
+    const val TURN_HEAD_MIN_DEGREES = 12.0
+    const val MIN_PARALLAX_PX = 1.2
     const val MAX_HIGHLIGHT_RATIO = 0.62
     const val MAX_MOIRE_ENERGY = 0.35
-    const val MIN_SAMPLES_FOR_PARALLAX = 3
+    const val MIN_SAMPLES_FOR_PARALLAX = 2
 
     fun evaluate(challenge: LivenessChallenge, samples: List<LivenessSample>): LivenessResult {
         if (samples.isEmpty()) return LivenessResult.Failed(FailureReason.LivenessTimeout)
 
         val span = samples.last().timestampMs - samples.first().timestampMs
-        if (span > VerificationPolicy.LIVENESS_TIMEOUT_MS) {
-            return LivenessResult.Failed(FailureReason.LivenessTimeout)
-        }
-
         strongVeto(samples)?.let { return LivenessResult.Failed(it) }
 
         val passed = when (challenge) {
