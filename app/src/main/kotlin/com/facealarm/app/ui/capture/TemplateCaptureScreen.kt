@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -47,6 +46,7 @@ import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.policy.QualityVerdict
 import com.facealarm.domain.policy.SimilarityScorer
+import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.platform.camera.CameraController
 import com.facealarm.platform.ml.ModelSelfCheck
 import kotlinx.coroutines.delay
@@ -168,10 +168,10 @@ fun TemplateCaptureScreen(
                     onClick = {
                         scope.launch {
                             saving = true
-                            status = "请正对镜头并轻微转头，采集约 2 秒…"
+                            status = "请正对镜头并轻微转头，采集约 5 秒…"
                             controller.clear()
                             controller.warmUp()
-                            delay(2_200)
+                            delay(VerificationPolicy.CAPTURE_WINDOW_MS)
                             val frames = controller.snapshotAndClear()
                             val usable = frames.filter {
                                 it.quality == QualityVerdict.Ok && it.embedding != null

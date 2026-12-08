@@ -38,16 +38,16 @@ import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.policy.QualityVerdict
 import com.facealarm.domain.policy.SimilarityScorer
+import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.platform.camera.CameraController
 import com.facealarm.platform.ml.ModelSelfCheck
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 /**
- * 可复用的人脸采集内容：权限 + 预览 + 实时相似度 + 采集保存。
- * 供 TemplateCaptureScreen 与 OnboardingFlow 内嵌共用（无 Scaffold，可放入任意容器）。
+ * 可复用的人脸采集内容：权限 + 预览 + 采集保存（不展示实时相似度）。
+ * 供 OnboardingFlow 内嵌使用（无 Scaffold，可放入任意容器）。
  */
 @Composable
 fun FaceCaptureContent(
@@ -68,14 +68,10 @@ fun FaceCaptureContent(
     }
     var status by remember { mutableStateOf("请正对镜头，保持面部完整入镜") }
     var saving by remember { mutableStateOf(false) }
-    var liveSimilarity by remember { mutableStateOf<Double?>(null) }
-    var templateEmbedding by remember { mutableStateOf<FloatArray?>(null) }
     var templateState by remember { mutableStateOf<TemplateState>(TemplateState.Missing) }
 
     LaunchedEffect(Unit) {
-        val state = container.templates.current()
-        templateState = state
-        if (state is TemplateState.Available) templateEmbedding = state.embedding
+        templateState = container.templates.current()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -89,22 +85,6 @@ fun FaceCaptureContent(
     val controller = remember { CameraController(context, ModelSelfCheck.createEmbedder(context)) }
     DisposableEffect(Unit) {
         onDispose { controller.stop() }
-    }
-
-    LaunchedEffect(Unit) {
-        controller.warmUp()
-        while (isActive) {
-            val target = templateEmbedding
-            val embedding = controller.peekLatestUsable()?.embedding
-            liveSimilarity = if (target != null && embedding != null) {
-                runCatching {
-                    SimilarityScorer.scorePercent(SimilarityScorer.cosine(target, embedding))
-                }.getOrNull()
-            } else {
-                null
-            }
-            delay(180)
-        }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -144,11 +124,6 @@ fun FaceCaptureContent(
 
             Spacer(Modifier.height(Dimens.Space8))
             Text(
-                text = "实时相似度：" + SimilarityScorer.percentToDisplay(liveSimilarity),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
                 text = "采集方式：${controller.embedderName}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,10 +136,10 @@ fun FaceCaptureContent(
                 onClick = {
                     scope.launch {
                         saving = true
-                        status = "请正对镜头并轻微转头，采集约 2 秒…"
+                        status = "请正对镜头并轻微转头，采集约 5 秒…"
                         controller.clear()
                         controller.warmUp()
-                        delay(2_200)
+                        delay(VerificationPolicy.CAPTURE_WINDOW_MS)
                         val frames = controller.snapshotAndClear()
                         val usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
                         if (usable.size < 3) {

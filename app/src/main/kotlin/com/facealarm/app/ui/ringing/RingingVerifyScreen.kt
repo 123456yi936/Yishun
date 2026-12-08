@@ -38,7 +38,6 @@ import com.facealarm.app.ui.theme.Dimens
 import com.facealarm.domain.model.Alarm
 import com.facealarm.domain.model.AlarmId
 import com.facealarm.domain.model.Conclusion
-import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.policy.SimilarityScorer
 import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.domain.repository.VerificationOutcome
@@ -66,8 +65,6 @@ fun RingingVerifyScreen(
     var verifying by remember { mutableStateOf(false) }
     var showForceClose by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf("请正对镜头，完成活体验证") }
-    var liveSimilarity by remember { mutableStateOf<Double?>(null) }
-    var templateEmbedding by remember { mutableStateOf<FloatArray?>(null) }
 
     val controller = remember { CameraController(context, ModelSelfCheck.createEmbedder(context)) }
     DisposableEffect(Unit) {
@@ -82,24 +79,6 @@ fun RingingVerifyScreen(
                 ?: elapsed
             if (alarm == null) alarm = container.alarms.getById(alarmId)
             delay(1_000)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val state = container.templates.current()
-        if (state is TemplateState.Available) templateEmbedding = state.embedding
-        controller.warmUp()
-        while (isActive) {
-            val target = templateEmbedding
-            val embedding = controller.peekLatestUsable()?.embedding
-            liveSimilarity = if (target != null && embedding != null) {
-                runCatching {
-                    SimilarityScorer.scorePercent(SimilarityScorer.cosine(target, embedding))
-                }.getOrNull()
-            } else {
-                null
-            }
-            delay(180)
         }
     }
 
@@ -158,11 +137,6 @@ fun RingingVerifyScreen(
 
         Spacer(Modifier.height(Dimens.Space12))
         Text(
-            text = "实时相似度：" + SimilarityScorer.percentToDisplay(liveSimilarity),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
             text = hint,
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
@@ -184,13 +158,13 @@ fun RingingVerifyScreen(
 
         Spacer(Modifier.height(Dimens.Space16))
         PrimaryButton(
-            text = if (verifying) "验证中…" else "开始验证",
+            text = if (verifying) "验证中…请保持正对镜头" else "开始验证",
             enabled = !verifying,
             onClick = {
                 scope.launch {
                     verifying = true
                     outcome = null
-                    hint = "请正对镜头并轻微转动头部"
+                    hint = "请正对镜头并轻微转动头部，约 5 秒"
                     controller.clear()
                     val session = container.sessions.activeForAlarm(alarmId)
                     val gateway = FaceVerificationServiceImpl(

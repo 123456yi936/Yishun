@@ -8,6 +8,7 @@ import com.facealarm.domain.policy.LivenessPolicy
 import com.facealarm.domain.policy.LivenessResult
 import com.facealarm.domain.policy.QualityVerdict
 import com.facealarm.domain.policy.SimilarityScorer
+import com.facealarm.domain.policy.VerificationPolicy
 import com.facealarm.domain.repository.Clock
 import com.facealarm.domain.repository.FaceTemplateRepository
 import com.facealarm.domain.repository.FaceVerificationGateway
@@ -53,21 +54,37 @@ class FaceVerificationServiceImpl(
 
         camera.clear()
         camera.warmUp()
-        delay(CAPTURE_WINDOW_MS)
-        val frames = camera.snapshotAndClear()
+
+        // 主采集窗口 5 秒
+        delay(VerificationPolicy.CAPTURE_WINDOW_MS)
+        var frames = camera.snapshotAndClear()
         if (frames.isEmpty()) return failed(FailureReason.CameraUnavailable, threshold)
 
-        val startCompare = clock.elapsedRealtimeMs()
-
-        val usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
+        var usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
         if (usable.isEmpty()) {
             val reason = (frames.lastOrNull()?.quality as? QualityVerdict.Rejected)?.reason
                 ?: FailureReason.FaceNotDetected
             return failed(reason, threshold)
         }
 
-        val samples = usable.mapNotNull { it.liveness }
-        val liveness = LivenessPolicy.evaluate(challenge, samples)
+        var samples = usable.mapNotNull { it.liveness }
+        var liveness = LivenessPolicy.evaluate(challenge, samples)
+
+        // 主窗口内活体未通过时，宽限至 6 秒上限再评估一次（5s 结束不直接误判超时）
+        if (liveness is LivenessResult.Failed && liveness.reason == FailureReason.LivenessFailed) {
+            val graceWindow = VerificationPolicy.LIVENESS_TIMEOUT_MS - VerificationPolicy.CAPTURE_WINDOW_MS
+            if (graceWindow > 0) {
+                delay(graceWindow)
+                frames = frames + camera.snapshotAndClear()
+                usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
+                samples = usable.mapNotNull { it.liveness }
+                liveness = LivenessPolicy.evaluate(challenge, samples)
+            }
+        }
+
+        // 比对计时：仅统计比对阶段，不含采集与活体
+        val startCompare = clock.elapsedRealtimeMs()
+
         if (liveness is LivenessResult.Failed) {
             return VerificationOutcome(
                 passed = false,
@@ -103,8 +120,4 @@ class FaceVerificationServiceImpl(
         latencyMs = 0L,
         thresholdPercent = threshold,
     )
-
-    private companion object {
-        const val CAPTURE_WINDOW_MS = 2_400L
-    }
 }

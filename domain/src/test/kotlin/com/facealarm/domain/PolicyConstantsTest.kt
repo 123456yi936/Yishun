@@ -29,6 +29,12 @@ class PolicyConstantsTest {
     }
 
     @Test
+    fun captureWindowIsFiveSecondsAndBelowLivenessTimeout() {
+        assertEquals(5_000L, VerificationPolicy.CAPTURE_WINDOW_MS)
+        assertTrue(VerificationPolicy.CAPTURE_WINDOW_MS < VerificationPolicy.LIVENESS_TIMEOUT_MS)
+    }
+
+    @Test
     fun retentionIsNinetyDays() {
         assertEquals(90, VerificationPolicy.RECORD_RETENTION_DAYS)
     }
