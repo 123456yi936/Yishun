@@ -19,6 +19,7 @@ data class DetectedFace(
     val eulerY: Double,
     val eulerZ: Double,
     val trackingId: Int?,
+    val smiling: Double = 0.0,
 ) {
     val landmarkPointCount: Int
         get() = listOfNotNull(leftEye, rightEye, nose, mouthLeft, mouthRight).size

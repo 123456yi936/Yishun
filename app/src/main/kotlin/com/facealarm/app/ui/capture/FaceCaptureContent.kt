@@ -167,6 +167,12 @@ fun FaceCaptureContent(
                             saving = false
                             return@launch
                         }
+                        val spoofCount = usable.count { it.liveness?.spoofSuspected == true }
+                        if (spoofCount * 2 >= usable.size) {
+                            status = "疑似照片或屏幕翻拍，请用本人面部真实拍摄"
+                            saving = false
+                            return@launch
+                        }
                         val embeddings = usable.mapNotNull { it.embedding }
                         val coherent = embeddings.zipWithNext().all { (a, b) ->
                             runCatching { SimilarityScorer.cosine(a, b) }.getOrDefault(0.0) > 0.55

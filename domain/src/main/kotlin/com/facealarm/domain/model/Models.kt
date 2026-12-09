@@ -75,6 +75,8 @@ enum class FailureReason {
     Occluded,
     LivenessFailed,
     LivenessTimeout,
+    SuspectedSpoof,
+    ActionNotCompleted,
     SimilarityBelowThreshold,
     TemplateChanged,
     CameraUnavailable,
@@ -90,6 +92,8 @@ enum class FailureReason {
         Occluded -> "面部被遮挡或角度过大，请正对镜头"
         LivenessFailed -> "未通过活体检测，请用本人面部验证"
         LivenessTimeout -> "活体检测超时，请重新验证"
+        SuspectedSpoof -> "疑似照片或屏幕翻拍，请用本人面部真实拍摄"
+        ActionNotCompleted -> "未按提示完成动作，请按屏幕提示依次完成"
         SimilarityBelowThreshold -> "相似度未达停铃阈值，请本人验证"
         TemplateChanged -> "本人模板已更换，请重新验证"
         CameraUnavailable -> "相机不可用，请检查权限"
@@ -127,6 +131,8 @@ enum class AlarmEventType {
     LOG_REDACTION_HIT,
     RETENTION_PURGED,
     THRESHOLD_CHANGED,
+    SPOOF_REJECTED,
+    ACTION_NOT_COMPLETED,
 }
 
 data class AlarmEvent(

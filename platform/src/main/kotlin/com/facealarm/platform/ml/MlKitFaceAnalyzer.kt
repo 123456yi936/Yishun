@@ -50,6 +50,7 @@ class MlKitFaceAnalyzer {
             eulerY = headEulerAngleY.toDouble(),
             eulerZ = headEulerAngleZ.toDouble(),
             trackingId = trackingId,
+            smiling = smilingProbability?.toDouble() ?: 0.0,
         )
     }
 }

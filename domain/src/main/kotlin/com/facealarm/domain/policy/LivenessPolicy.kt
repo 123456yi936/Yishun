@@ -17,6 +17,10 @@ data class LivenessSample(
     val highlightRatio: Double,
     val moireHighFreqEnergy: Double,
     val backgroundShiftPx: Double = 0.0,
+    val eulerX: Double = 0.0,
+    val smiling: Double = 0.0,
+    val spoofSuspected: Boolean = false,
+    val parallaxValid: Boolean = true,
 )
 
 sealed interface LivenessResult {
@@ -30,15 +34,41 @@ object LivenessPolicy {
     const val BLINK_CLOSED_LOW = 0.3
     const val BLINK_REOPEN = 0.6
     const val BLINK_WINDOW_MS = 1_400L
-    // v1.3：以转头为主，允许更小的转头幅度
     const val TURN_HEAD_MIN_DEGREES = 10.0
     const val MIN_PARALLAX_PX = 1.2
     const val MAX_HIGHLIGHT_RATIO = 0.62
     const val MAX_MOIRE_ENERGY = 0.35
     const val MIN_SAMPLES_FOR_PARALLAX = 2
 
+    /** CV-08：随机动作序列 + 反欺骗 + 真实视差。 */
+    fun evaluateSequence(actions: List<LivenessAction>, samples: List<LivenessSample>): LivenessResult {
+        if (samples.isEmpty()) return LivenessResult.Failed(FailureReason.LivenessTimeout)
+        if (samples.any { it.spoofSuspected }) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
+        strongVeto(samples)?.let { return LivenessResult.Failed(it) }
+
+        val span = samples.last().timestampMs - samples.first().timestampMs
+        val actionResult = ActionSequenceEvaluator.evaluate(actions, samples)
+        if (actionResult is LivenessResult.Failed) {
+            return if (actionResult.reason == FailureReason.ActionNotCompleted &&
+                span >= VerificationPolicy.LIVENESS_TIMEOUT_MS
+            ) {
+                LivenessResult.Failed(FailureReason.LivenessTimeout)
+            } else {
+                actionResult
+            }
+        }
+
+        val validParallax = samples.filter { it.parallaxValid }
+        if (validParallax.isEmpty()) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
+        if (validParallax.maxOf { it.parallaxPx } < MIN_PARALLAX_PX) {
+            return LivenessResult.Failed(FailureReason.SuspectedSpoof)
+        }
+        return LivenessResult.Passed
+    }
+
     fun evaluate(challenge: LivenessChallenge, samples: List<LivenessSample>): LivenessResult {
         if (samples.isEmpty()) return LivenessResult.Failed(FailureReason.LivenessTimeout)
+        if (samples.any { it.spoofSuspected }) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
 
         val span = samples.last().timestampMs - samples.first().timestampMs
         strongVeto(samples)?.let { return LivenessResult.Failed(it) }
@@ -62,15 +92,16 @@ object LivenessPolicy {
 
     private fun strongVeto(samples: List<LivenessSample>): FailureReason? {
         val avgHighlight = samples.map { it.highlightRatio }.average()
-        if (avgHighlight > MAX_HIGHLIGHT_RATIO) return FailureReason.LivenessFailed
+        if (avgHighlight > MAX_HIGHLIGHT_RATIO) return FailureReason.SuspectedSpoof
         val avgMoire = samples.map { it.moireHighFreqEnergy }.average()
-        if (avgMoire > MAX_MOIRE_ENERGY) return FailureReason.LivenessFailed
+        if (avgMoire > MAX_MOIRE_ENERGY) return FailureReason.SuspectedSpoof
         return null
     }
 
     private fun parallaxOk(samples: List<LivenessSample>): Boolean {
-        if (samples.size < MIN_SAMPLES_FOR_PARALLAX) return false
-        return samples.maxOf { it.parallaxPx } >= MIN_PARALLAX_PX
+        val valid = samples.filter { it.parallaxValid }
+        if (valid.size < MIN_SAMPLES_FOR_PARALLAX) return false
+        return valid.any { it.parallaxPx >= MIN_PARALLAX_PX }
     }
 
     private fun detectBlink(samples: List<LivenessSample>): Boolean {

@@ -4,7 +4,7 @@ import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.TemplateState
 import com.facealarm.domain.policy.CalibrationProfile
 import com.facealarm.domain.policy.FrameVotingSelector
-import com.facealarm.domain.policy.LivenessChallenge
+import com.facealarm.domain.policy.LivenessAction
 import com.facealarm.domain.policy.LivenessPolicy
 import com.facealarm.domain.policy.LivenessResult
 import com.facealarm.domain.policy.QualityVerdict
@@ -27,7 +27,7 @@ class FaceVerificationServiceImpl(
 ) : FaceVerificationGateway {
 
     @Volatile
-    var lastChallenge: LivenessChallenge = LivenessChallenge.TurnHead
+    var currentActionHint: String = ""
         private set
 
     @Volatile
@@ -35,7 +35,6 @@ class FaceVerificationServiceImpl(
         private set
 
     override suspend fun verify(sessionTemplateVersion: Int): VerificationOutcome {
-        // 阈值由服务内部读取，调用方无法传入，避免绕过
         val threshold = thresholds.current()
         lastTemplateLabel = camera.embedderName
         val template = when (val state = templates.current()) {
@@ -46,7 +45,6 @@ class FaceVerificationServiceImpl(
         if (template.template.version != sessionTemplateVersion) {
             return failed(FailureReason.TemplateChanged, threshold)
         }
-        // B1：旧对齐/旧预处理模板与当前特征 schema 不一致，提示重新录入
         if (template.template.featureSchemaVersion != CURRENT_FEATURE_SCHEMA_VERSION) {
             return failed(FailureReason.TemplateChanged, threshold)
         }
@@ -54,9 +52,9 @@ class FaceVerificationServiceImpl(
             return failed(FailureReason.TemplateChanged, threshold)
         }
 
-        // A2：以转头为主；眨眼仅在转头未过时兜底
-        val challenge = LivenessChallenge.TurnHead
-        lastChallenge = challenge
+        // CV-08：随机抽 2 个动作，按序完成（拦截预录视频）
+        val actions = drawActions()
+        currentActionHint = actions.joinToString(" → ") { it.label() }
 
         camera.clear()
         camera.warmUp()
@@ -73,24 +71,22 @@ class FaceVerificationServiceImpl(
         }
 
         var samples = usable.mapNotNull { it.liveness }
-        var liveness = LivenessPolicy.evaluate(LivenessChallenge.TurnHead, samples)
+        var liveness = LivenessPolicy.evaluateSequence(actions, samples)
 
-        // 主窗口内未过：宽限至 6 秒上限再评估转头，仍未过则用眨眼兜底
-        if (liveness is LivenessResult.Failed && liveness.reason == FailureReason.LivenessFailed) {
+        // 主窗口未过：宽限至 6 秒上限再评估一次（不改变动作要求）
+        if (liveness is LivenessResult.Failed &&
+            (liveness.reason == FailureReason.ActionNotCompleted || liveness.reason == FailureReason.LivenessFailed)
+        ) {
             val graceWindow = VerificationPolicy.LIVENESS_TIMEOUT_MS - VerificationPolicy.CAPTURE_WINDOW_MS
             if (graceWindow > 0) {
                 delay(graceWindow)
                 frames = frames + camera.snapshotAndClear()
                 usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
                 samples = usable.mapNotNull { it.liveness }
-                liveness = LivenessPolicy.evaluate(LivenessChallenge.TurnHead, samples)
-                if (liveness is LivenessResult.Failed && liveness.reason == FailureReason.LivenessFailed) {
-                    liveness = LivenessPolicy.evaluate(LivenessChallenge.Blink, samples)
-                }
+                liveness = LivenessPolicy.evaluateSequence(actions, samples)
             }
         }
 
-        // 比对计时：仅统计比对阶段，不含采集与活体
         val startCompare = clock.elapsedRealtimeMs()
 
         if (liveness is LivenessResult.Failed) {
@@ -121,6 +117,13 @@ class FaceVerificationServiceImpl(
         )
     }
 
+    private fun drawActions(): List<LivenessAction> {
+        val pool = LivenessAction.entries
+        val first = pool.random()
+        val second = pool.filter { it != first }.random()
+        return listOf(first, second)
+    }
+
     private fun failed(reason: FailureReason, threshold: Int): VerificationOutcome = VerificationOutcome(
         passed = false,
         similarityPercent = null,
@@ -130,7 +133,6 @@ class FaceVerificationServiceImpl(
     )
 
     companion object {
-        /** 当前特征 schema：2 = 5 点对齐 + 标准归一化。旧模板为 1，需重新录入。 */
         const val CURRENT_FEATURE_SCHEMA_VERSION = 2
     }
 }
