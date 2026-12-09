@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +37,7 @@ import com.facealarm.app.ui.theme.Dimens
 import com.facealarm.domain.model.DomainResult
 import com.facealarm.domain.model.FailureReason
 import com.facealarm.domain.model.TemplateState
+import com.facealarm.domain.policy.QualityGate
 import com.facealarm.domain.policy.QualityVerdict
 import com.facealarm.domain.policy.SimilarityScorer
 import com.facealarm.domain.policy.VerificationPolicy
@@ -46,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 /**
- * 可复用的人脸采集内容：权限 + 预览 + 采集保存（不展示实时相似度）。
+ * 可复用的人脸采集内容：权限 + 预览 + 采集引导（质量状态+进度，不展示实时相似度）。
  * 供 OnboardingFlow 内嵌使用（无 Scaffold，可放入任意容器）。
  */
 @Composable
@@ -68,6 +70,7 @@ fun FaceCaptureContent(
     }
     var status by remember { mutableStateOf("请正对镜头，保持面部完整入镜") }
     var saving by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var templateState by remember { mutableStateOf<TemplateState>(TemplateState.Missing) }
 
     LaunchedEffect(Unit) {
@@ -131,15 +134,30 @@ fun FaceCaptureContent(
             Spacer(Modifier.height(Dimens.Space12))
 
             PrimaryButton(
-                text = if (saving) "采集中…" else if (templateState is TemplateState.Available) "重新录入本人人脸" else "开始录入人脸",
+                text = if (saving) "采集中… ${(progress * 100).toInt()}%" else if (templateState is TemplateState.Available) "重新录入本人人脸" else "开始录入人脸",
                 enabled = !saving,
                 onClick = {
                     scope.launch {
                         saving = true
+                        progress = 0f
                         status = "请正对镜头并轻微转头，采集约 5 秒…"
                         controller.clear()
                         controller.warmUp()
-                        delay(VerificationPolicy.CAPTURE_WINDOW_MS)
+                        val total = VerificationPolicy.CAPTURE_WINDOW_MS
+                        var elapsed = 0L
+                        val step = 200L
+                        while (elapsed < total) {
+                            delay(step)
+                            elapsed += step
+                            progress = (elapsed.toFloat() / total).coerceIn(0f, 1f)
+                            controller.peekLatestQuality()?.let { quality ->
+                                when (val verdict = QualityGate.check(quality)) {
+                                    is QualityVerdict.Ok ->
+                                        status = "请保持正对镜头（${(progress * 100).toInt()}%）"
+                                    is QualityVerdict.Rejected -> status = verdict.reason.message()
+                                }
+                            }
+                        }
                         val frames = controller.snapshotAndClear()
                         val usable = frames.filter { it.quality == QualityVerdict.Ok && it.embedding != null }
                         if (usable.size < 3) {

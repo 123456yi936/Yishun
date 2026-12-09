@@ -17,11 +17,11 @@ sealed interface QualityVerdict {
 
 object QualityGate {
 
-    // v1.1：放宽真人误拒，仍硬拒“无人/多脸”
-    const val MIN_BRIGHTNESS = 0.12
+    // v1.3：进一步放宽真人误拒（保留无人/多脸硬拒与亮度上限）
+    const val MIN_BRIGHTNESS = 0.08
     const val MAX_BRIGHTNESS = 0.95
-    const val MIN_BLUR_VARIANCE = 22.0
-    const val MIN_FACE_AREA_RATIO = 0.08
+    const val MIN_BLUR_VARIANCE = 12.0
+    const val MIN_FACE_AREA_RATIO = 0.05
     const val MIN_LANDMARK_CONFIDENCE = 0.40
 
     fun check(input: FaceQualityInput): QualityVerdict {

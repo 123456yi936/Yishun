@@ -2,9 +2,13 @@ package com.facealarm.platform.ml
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import com.facealarm.domain.policy.FaceAligner
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
@@ -22,7 +26,8 @@ class TfliteEmbedder private constructor(
     override val isDeepModel: Boolean = true
 
     override fun embed(bitmap: Bitmap, face: DetectedFace): FloatArray? {
-        val cropped = cropAligned(bitmap, face.box, inputSize) ?: return null
+        // B1：优先用 5 点仿射对齐到标准 112×112；关键点不足则回退按人脸框裁剪
+        val cropped = alignToStandard(bitmap, face, inputSize) ?: cropAligned(bitmap, face.box, inputSize) ?: return null
         val pixels = IntArray(inputSize * inputSize)
         cropped.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
         if (!cropped.isRecycled) cropped.recycle()
@@ -42,7 +47,8 @@ class TfliteEmbedder private constructor(
                     intArrayOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
                 }
                 for (channel in values) {
-                    val normalized = (channel / 127.5f) - 1.0f
+                    // B2：与主流 MobileFaceNet 一致的标准归一化
+                    val normalized = (channel - 127.5f) / 128.0f
                     when (inputTensor.dataType()) {
                         DataType.INT8 -> input.put(
                             (normalized / quant.scale + quant.zeroPoint).toInt().coerceIn(-128, 127).toByte(),
@@ -114,6 +120,32 @@ class TfliteEmbedder private constructor(
             norm = kotlin.math.sqrt(norm)
             if (norm <= 1e-8) return values
             return FloatArray(values.size) { i -> (values[i] / norm).toFloat() }
+        }
+
+        /** 用 5 点关键点做相似变换，绘制到固定 size×size 画布；关键点不足或退化时返回 null。 */
+        private fun alignToStandard(bitmap: Bitmap, face: DetectedFace, size: Int): Bitmap? {
+            val l = face.leftEye ?: return null
+            val r = face.rightEye ?: return null
+            val n = face.nose ?: return null
+            val ml = face.mouthLeft ?: return null
+            val mr = face.mouthRight ?: return null
+            val src = floatArrayOf(
+                l.x, l.y,
+                r.x, r.y,
+                n.x, n.y,
+                ml.x, ml.y,
+                mr.x, mr.y,
+            )
+            val dst = FaceAligner.referencePoints112()
+            val matrixValues = FaceAligner.similarityTransform(src, dst) ?: return null
+            return runCatching {
+                val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                val matrix = Matrix().apply { setValues(matrixValues) }
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                canvas.drawBitmap(bitmap, matrix, paint)
+                output
+            }.getOrNull()
         }
 
         private fun cropAligned(bitmap: Bitmap, box: RectF, size: Int): Bitmap? = runCatching {

@@ -87,6 +87,7 @@ fun Cursor.toTemplate(): FaceTemplate = FaceTemplate(
     qualityPassed = getInt(getColumnIndexOrThrow("quality_passed")) == 1,
     embeddingDim = getInt(getColumnIndexOrThrow("embedding_dim")),
     blobName = getString(getColumnIndexOrThrow("blob_name")),
+    featureSchemaVersion = getInt(getColumnIndexOrThrow("feature_schema_version")),
 )
 
 fun Cursor.toSession(): RingingSession {

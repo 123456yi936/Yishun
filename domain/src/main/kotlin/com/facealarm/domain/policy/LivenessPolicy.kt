@@ -30,8 +30,8 @@ object LivenessPolicy {
     const val BLINK_CLOSED_LOW = 0.3
     const val BLINK_REOPEN = 0.6
     const val BLINK_WINDOW_MS = 1_400L
-    // v1.1：允许轻度侧脸
-    const val TURN_HEAD_MIN_DEGREES = 12.0
+    // v1.3：以转头为主，允许更小的转头幅度
+    const val TURN_HEAD_MIN_DEGREES = 10.0
     const val MIN_PARALLAX_PX = 1.2
     const val MAX_HIGHLIGHT_RATIO = 0.62
     const val MAX_MOIRE_ENERGY = 0.35

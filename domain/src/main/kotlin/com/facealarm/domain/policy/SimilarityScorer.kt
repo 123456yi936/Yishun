@@ -11,6 +11,13 @@ object CalibrationTable {
     const val MIN_PERCENT: Double = 0.0
     const val MAX_PERCENT: Double = 100.0
     const val EXPECTED_DIM: Int = 192
+
+    fun defaultProfile(): CalibrationProfile = CalibrationProfile(
+        cosStar = COS_STAR,
+        slopeBelowStar = SLOPE_BELOW_STAR,
+        slopeAboveStar = SLOPE_ABOVE_STAR,
+        referencePercent = REFERENCE_PERCENT,
+    )
 }
 
 class ModelContractViolation(message: String) : IllegalArgumentException(message)
@@ -18,23 +25,24 @@ class ModelContractViolation(message: String) : IllegalArgumentException(message
 object SimilarityScorer {
 
     /**
-     * 余弦 → 展示分（0–100）。锚点固定：COS_STAR 恒映射到 REFERENCE_PERCENT，不随运行时阈值漂移，
-     * 从而同一余弦在任何阈值下展示分一致、历史记录可比。
+     * 余弦 → 展示分（0–100）。锚点固定：cosStar 恒映射到 referencePercent，不随运行时阈值漂移，
+     * 从而同一余弦在任何阈值下展示分一致、历史记录可比。参数由 CalibrationProfile 提供，便于实测校准。
      */
-    fun scorePercent(cosine: Double): Double {
+    fun scorePercent(cosine: Double, profile: CalibrationProfile = CalibrationProfile.default()): Double {
         val clampedCos = cosine.coerceIn(-1.0, 1.0)
-        val raw = if (clampedCos <= CalibrationTable.COS_STAR) {
-            CalibrationTable.REFERENCE_PERCENT -
-                (CalibrationTable.COS_STAR - clampedCos) * CalibrationTable.SLOPE_BELOW_STAR
+        val raw = if (clampedCos <= profile.cosStar) {
+            profile.referencePercent - (profile.cosStar - clampedCos) * profile.slopeBelowStar
         } else {
-            CalibrationTable.REFERENCE_PERCENT +
-                (clampedCos - CalibrationTable.COS_STAR) * CalibrationTable.SLOPE_ABOVE_STAR
+            profile.referencePercent + (clampedCos - profile.cosStar) * profile.slopeAboveStar
         }
         return raw.coerceIn(CalibrationTable.MIN_PERCENT, CalibrationTable.MAX_PERCENT)
     }
 
-    fun isPass(cosine: Double, thresholdPercent: Int): Boolean =
-        VerificationThresholdPolicy.isPass(scorePercent(cosine), thresholdPercent)
+    fun isPass(
+        cosine: Double,
+        thresholdPercent: Int,
+        profile: CalibrationProfile = CalibrationProfile.default(),
+    ): Boolean = VerificationThresholdPolicy.isPass(scorePercent(cosine, profile), thresholdPercent)
 
     fun cosine(a: FloatArray, b: FloatArray): Double {
         if (a.size != b.size) throw ModelContractViolation("特征维度不一致：${a.size} vs ${b.size}")

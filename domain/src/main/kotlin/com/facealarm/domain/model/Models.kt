@@ -35,6 +35,7 @@ data class FaceTemplate(
     val qualityPassed: Boolean,
     val embeddingDim: Int,
     val blobName: String,
+    val featureSchemaVersion: Int = 1,
 )
 
 sealed interface TemplateState {

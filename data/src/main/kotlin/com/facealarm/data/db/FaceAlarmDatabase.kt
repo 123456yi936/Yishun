@@ -44,7 +44,8 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
                 embedding_dim INTEGER NOT NULL,
                 blob_name TEXT NOT NULL,
                 iv TEXT NOT NULL,
-                tag TEXT NOT NULL DEFAULT ''
+                tag TEXT NOT NULL DEFAULT '',
+                feature_schema_version INTEGER NOT NULL DEFAULT 1
             )
             """.trimIndent(),
         )
@@ -117,6 +118,10 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
             // v3：记录新增“判定阈值”可追溯字段，非破坏加列，旧记录默认 80
             db.execSQL("ALTER TABLE verification_record ADD COLUMN threshold_percent INTEGER NOT NULL DEFAULT 80")
         }
+        if (oldVersion < 4) {
+            // v4：模板增加特征 schema 版本（5 点对齐+标准归一化为 2），非破坏加列，旧模板默认 1 需重录
+            db.execSQL("ALTER TABLE face_template ADD COLUMN feature_schema_version INTEGER NOT NULL DEFAULT 1")
+        }
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -129,7 +134,7 @@ class FaceAlarmDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DB_NAME = "face_alarm.db"
-        const val VERSION = 3
+        const val VERSION = 4
         const val TABLE_ALARM = "alarm"
         const val TABLE_TEMPLATE = "face_template"
         const val TABLE_SESSION = "ringing_session"

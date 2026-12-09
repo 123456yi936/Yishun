@@ -51,6 +51,18 @@ class LivenessPolicyTest {
     }
 
     @Test
+    fun turnHeadPassesAtTenDegreesAndFailsBelow() {
+        fun turn(ts: Long, yaw: Double): LivenessSample =
+            LivenessSample(ts, 0.9, 0.9, yaw, 2.0, 0.0, 0.05)
+        assertIs<LivenessResult.Passed>(
+            LivenessPolicy.evaluate(LivenessChallenge.TurnHead, listOf(turn(0, 0.0), turn(500, 10.0))),
+        )
+        assertIs<LivenessResult.Failed>(
+            LivenessPolicy.evaluate(LivenessChallenge.TurnHead, listOf(turn(0, 0.0), turn(500, 9.0))),
+        )
+    }
+
+    @Test
     fun turnHeadPassesWithEnoughYaw() {
         fun turn(ts: Long, yaw: Double): LivenessSample =
             LivenessSample(ts, 0.9, 0.9, yaw, 2.0, 0.0, 0.05)

@@ -42,4 +42,10 @@ class FrameVotingSelectorTest {
         val result = FrameVotingSelector.select(mostlyLow, 80, topK = 1, minVoteRatio = 0.6)
         assertFalse(result.passed)
     }
+
+    @Test
+    fun defaultsAreRelaxedInV13() {
+        assertEquals(8, FrameVotingSelector.DEFAULT_TOP_K)
+        assertEquals(0.4, FrameVotingSelector.DEFAULT_MIN_VOTE_RATIO, 1e-9)
+    }
 }

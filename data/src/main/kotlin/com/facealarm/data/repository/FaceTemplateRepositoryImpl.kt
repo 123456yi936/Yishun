@@ -76,6 +76,7 @@ class FaceTemplateRepositoryImpl(
                 put("blob_name", blobName)
                 put("iv", payload.ivBase64)
                 put("tag", "")
+                put("feature_schema_version", 2)
             }
             database.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
             val bump = ContentValues().apply { put("template_version", nextVersion) }
@@ -98,6 +99,7 @@ class FaceTemplateRepositoryImpl(
                 qualityPassed = true,
                 embeddingDim = embedding.size,
                 blobName = blobName,
+                featureSchemaVersion = 2,
             ),
         )
     }

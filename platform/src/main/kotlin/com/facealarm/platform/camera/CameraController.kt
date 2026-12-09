@@ -3,6 +3,7 @@ package com.facealarm.platform.camera
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -54,6 +55,7 @@ class CameraController(
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
                 val analysis = ImageAnalysis.Builder()
+                    .setTargetResolution(Size(640, 480))
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                 analysis.setAnalyzer(executor) { proxy -> analyze(proxy) }
@@ -151,6 +153,10 @@ class CameraController(
 
     fun clear() = synchronized(lock) { frames.clear() }
 
+    /** 只读：返回最近帧的质量输入（不含嵌入），供采集页展示“请靠近/正对/光线”等状态。 */
+    fun peekLatestQuality(): FaceQualityInput? = synchronized(lock) {
+        frames.lastOrNull()?.qualityInput
+    }
 
     suspend fun warmUp() = suspendCancellableCoroutine<Unit> { continuation ->
         if (bound) {
@@ -269,6 +275,8 @@ class CameraController(
 
     private companion object {
         const val TAG = "CameraController"
-        const val MAX_FRAMES = 24
+
+        // A1：扩大帧缓冲，保证 5 秒窗口有足够有效帧
+        const val MAX_FRAMES = 120
     }
 }
