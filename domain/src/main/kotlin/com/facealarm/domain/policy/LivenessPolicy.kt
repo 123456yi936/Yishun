@@ -44,7 +44,7 @@ object LivenessPolicy {
     fun evaluateSequence(actions: List<LivenessAction>, samples: List<LivenessSample>): LivenessResult {
         if (samples.isEmpty()) return LivenessResult.Failed(FailureReason.LivenessTimeout)
         if (samples.any { it.spoofSuspected }) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
-        strongVeto(samples)?.let { return LivenessResult.Failed(it) }
+        if (strongVetoHit(samples)) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
 
         val span = samples.last().timestampMs - samples.first().timestampMs
         val actionResult = ActionSequenceEvaluator.evaluate(actions, samples)
@@ -69,10 +69,9 @@ object LivenessPolicy {
     fun evaluate(challenge: LivenessChallenge, samples: List<LivenessSample>): LivenessResult {
         if (samples.isEmpty()) return LivenessResult.Failed(FailureReason.LivenessTimeout)
         if (samples.any { it.spoofSuspected }) return LivenessResult.Failed(FailureReason.SuspectedSpoof)
+        if (strongVetoHit(samples)) return LivenessResult.Failed(FailureReason.LivenessFailed)
 
         val span = samples.last().timestampMs - samples.first().timestampMs
-        strongVeto(samples)?.let { return LivenessResult.Failed(it) }
-
         val passed = when (challenge) {
             LivenessChallenge.Blink -> detectBlink(samples)
             LivenessChallenge.TurnHead -> detectTurnHead(samples)
@@ -90,12 +89,12 @@ object LivenessPolicy {
         return LivenessResult.Passed
     }
 
-    private fun strongVeto(samples: List<LivenessSample>): FailureReason? {
+    private fun strongVetoHit(samples: List<LivenessSample>): Boolean {
         val avgHighlight = samples.map { it.highlightRatio }.average()
-        if (avgHighlight > MAX_HIGHLIGHT_RATIO) return FailureReason.SuspectedSpoof
+        if (avgHighlight > MAX_HIGHLIGHT_RATIO) return true
         val avgMoire = samples.map { it.moireHighFreqEnergy }.average()
-        if (avgMoire > MAX_MOIRE_ENERGY) return FailureReason.SuspectedSpoof
-        return null
+        if (avgMoire > MAX_MOIRE_ENERGY) return true
+        return false
     }
 
     private fun parallaxOk(samples: List<LivenessSample>): Boolean {
