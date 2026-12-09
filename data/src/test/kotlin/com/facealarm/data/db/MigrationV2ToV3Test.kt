@@ -42,6 +42,21 @@ class MigrationV2ToV3Test {
                 )
                 db.execSQL(
                     """
+                    CREATE TABLE face_template (
+                        id INTEGER PRIMARY KEY CHECK(id = 1),
+                        singleton INTEGER NOT NULL DEFAULT 1,
+                        version INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        quality_passed INTEGER NOT NULL,
+                        embedding_dim INTEGER NOT NULL,
+                        blob_name TEXT NOT NULL,
+                        iv TEXT NOT NULL,
+                        tag TEXT NOT NULL DEFAULT ''
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
                     INSERT INTO verification_record
                     (alarm_id, session_id, occurred_at, conclusion, similarity_percent, failure_reason, ring_elapsed_ms, stopped_at)
                     VALUES (1, 1, 1000, 'PASSED', 88.0, NULL, 42000, 1000)
